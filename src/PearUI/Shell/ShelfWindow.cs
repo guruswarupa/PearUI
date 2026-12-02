@@ -742,8 +742,8 @@ public static class ShelfWindow
         }
 
         /// <summary>
-        /// A standard Windows file drag, so Explorer, the desktop, mail and chat apps all accept it. Where the files end up is the
-        /// target's decision (copy, or move with Shift); afterwards files that are no longer where the Shelf points leave it.
+        /// A standard Windows file drag, so Explorer, the desktop, mail and chat apps all accept it. Move is not offered, so dragging out
+        /// never moves the real files: the target copies them or links to them.
         /// </summary>
         private void DragOut(List<string> paths, UIElement source)
         {
@@ -754,7 +754,7 @@ public static class ShelfWindow
             try
             {
                 var data = new DataObject(DataFormats.FileDrop, files);
-                DragDrop.DoDragDrop(source, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+                DragDrop.DoDragDrop(source, data, DragDropEffects.Copy | DragDropEffects.Link);
             }
             catch { }
             finally
@@ -762,14 +762,6 @@ public static class ShelfWindow
                 _draggingOut = false;
                 source.Opacity = 1;
             }
-            // Explorer finishes a move on its own thread after the drop: look again shortly, and once more for big or slow moves.
-            Dispatcher.BeginInvoke(async () =>
-            {
-                await Task.Delay(600);
-                PruneMissing();
-                await Task.Delay(2500);
-                PruneMissing();
-            });
         }
     }
 }
