@@ -97,7 +97,7 @@ Right-click a file, folder or empty space in File Explorer or on the desktop for
 
 ### Clipboard history
 
-A clipboard icon in the menu bar (or `Win` + `Shift` + `V`) opens everything you copied. Type to search, click or press `Enter` to paste, and pin the ones you keep using. History stays until you clear it and is saved encrypted for your Windows account.
+A clipboard icon in the menu bar (or `Win` + `Shift` + `V`) opens everything you copied. Type to search, filter by text, links or images, click or press `Enter` to paste, and pin the ones you keep using. History stays until you clear it and is saved encrypted for your Windows account. Copied images are kept only if you turn on **Keep copied images** in Settings → Menu Bar (off by default, since screenshots can be private).
 
 <img src="docs/screenshots/clipboard-history.png" alt="Clipboard history: your recent copies, with a search box, pinning and delete" width="400">
 
@@ -114,7 +114,15 @@ Click the song title for a small player with the cover, a seek bar and the trans
 
 Turn on **Stage Manager** to keep one app in focus: push the pointer to the left edge and your other recent apps slide in as previews.
 
-**Hot Corners** run an action when you push the pointer into a corner: Mission Control, show the desktop, Notification Center, All Apps, Search, Stage Manager, lock, or display off.
+**Hot Corners** run an action when you push the pointer into a corner: Mission Control, show the desktop, Notification Center, All Apps, Search, Stage Manager, the Shelf, lock, or display off.
+
+### The Shelf
+
+A place to hold files while you gather them. Drop files on the Shelf (or on the thin tab at the right edge of the screen), switch apps, then drag them all out together. It keeps links only, so nothing is copied or moved. Open it from a hot corner or your own shortcut, and use it from the keyboard too: `Ctrl` + `V` adds copied files, `Enter` opens, `Delete` takes one off the Shelf. Turn it on in Settings → Desktop & Stage.
+
+### Widgets
+
+A clock, a calendar with your next events, battery and system stats, right on the desktop. They sit behind your windows and never take the focus, and they pause while a game or a full-screen video is in front. Add them, pick small or medium, and put them back in place from Settings → Desktop & Stage; drag one to move it.
 
 ### PearUI Terminal
 

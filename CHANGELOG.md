@@ -4,6 +4,20 @@ All notable changes to PearUI are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- **Clipboard history filters, and copied images if you want them.** Filter the history by All, Text, Links or Images. Settings → Menu Bar has "Keep copied images", off by default because screenshots can be private: when it's on, images copied without any text (up to 8 megapixels, the 30 most recent unpinned ones) are kept encrypted for your Windows account on this PC. Turning it off stops saving new images; saved ones stay until you delete them or clear the history.
+- **The Shelf**, a place to hold files while you gather them. Drop files on it (or on the thin tab at the right edge of the screen), switch apps, then drag them all out together. It keeps links only, so nothing is copied or moved, and it remembers them between restarts. Open it from a hot corner or a keyboard shortcut ("Show or hide the Shelf"); it works fully from the keyboard (`Ctrl` + `V` adds copied files, `Enter` opens, `Delete` removes, `Esc` hides). Turn it on in Settings → Desktop & Stage.
+- **Desktop widgets:** Clock, Calendar, Battery and System Stats, each in a small or medium size. They sit behind your windows, never take the keyboard focus, and pause while the PC is locked or a full-screen app is in front. Add and resize them in Settings → Desktop & Stage, drag one to move it, or right-click it for its size. A keyboard shortcut ("Show or hide widgets") can turn them all on or off.
+- The new text is translated into all 15 languages (unreviewed by native speakers, like the earlier ones).
+
+### Fixed
+- **Clipboard history is never wiped by a file PearUI couldn't read.** If the saved history can't be read when PearUI starts (the file is locked or damaged, for example), PearUI now leaves it untouched for that session and tries again at the next start. It used to save an empty history over it, and the saved images went with it. The Shelf's list is protected the same way.
+- **Events from calendar links show their real length.** They used to end the moment they started, so an event lasting several days showed only on its first day.
+
+### Security
+- **Clipboard history respects both ways Windows lets an app opt out.** Content an app marks as "don't keep in clipboard history" through either Windows clipboard format is now skipped; before, only one of the two formats was checked. If the clipboard changes while PearUI is reading it, that capture is dropped rather than mixing two copies.
+- **A calendar link can no longer stall or flood the calendar.** A calendar larger than 10 MB is refused with a clear message. A repeating event that never happens, or one that repeats every minute or second, is left out with a note instead of freezing the calendar popup and the Calendar widget, and reading a calendar gives up after 10 seconds.
+
 ## [1.6.3] - 2026-12-02
 
 ### Added

@@ -73,6 +73,8 @@ public class AppSettings
     public bool Clock24Hour { get; set; }
     public bool ShowBatteryPercent { get; set; } = true;
     public bool ClipboardHistory { get; set; } = true;
+    /// <summary>Clipboard history also keeps copied images (encrypted, on this PC only). Off by default: screenshots can be private.</summary>
+    public bool ClipboardImages { get; set; }
     /// <summary>More menu bar items (each can be switched off).</summary>
     public bool MenuBarShowBrightness { get; set; } = true;
     public bool MenuBarShowDisks { get; set; } = true;
@@ -148,6 +150,16 @@ public class AppSettings
     public string HotCornerTopRight { get; set; } = "None";
     public string HotCornerBottomLeft { get; set; } = "Mission Control";
     public string HotCornerBottomRight { get; set; } = "Desktop";
+
+    // Desktop: Shelf (a place to hold files while you gather them)
+    public bool ShelfEnabled { get; set; }
+    /// <summary>A thin tab at the right edge of the screen that opens the Shelf when you drag files onto it.</summary>
+    public bool ShelfEdgeTab { get; set; } = true;
+
+    // Desktop: widgets
+    public bool WidgetsEnabled { get; set; }
+    /// <summary>The widgets on the desktop and where they sit (fractions of the work area, so they survive DPI and resolution changes).</summary>
+    public List<PearUI.Widgets.WidgetPlacement> Widgets { get; set; } = new();
 
     /// <summary>Which settings migrations have run on this file (see SettingsStore.Migrate). 0 = a file from before versioning.</summary>
     public int SettingsVersion { get; set; }

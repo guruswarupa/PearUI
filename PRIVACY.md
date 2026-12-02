@@ -1,6 +1,6 @@
 # PearUI Privacy Policy
 
-**Last updated: 27 November 2026**
+**Last updated: 2 December 2026**
 
 PearUI is a free, open-source desktop shell for Windows (a menu bar, Dock, search, All Apps, Control Center, Stage Manager, a terminal and keyboard shortcuts). It is made by Guru Swarupa and its source code is public at <https://github.com/guruswarupa/PearUI>.
 
@@ -14,7 +14,8 @@ To do its job, PearUI uses some information that stays on your device. None of i
 |---|---|---|
 | **Your settings** (theme, pinned Dock apps, shortcuts, folders in All Apps, and so on) | To remember how you set PearUI up | `%APPDATA%\PearUI\settings.json` |
 | **Open windows and running programs** (their titles, names, icons and thumbnails) | To show the Dock, Stage Manager previews, Alt+number window switching and the background-apps list | Memory only (not saved) |
-| **Clipboard history**: text you copy | The clipboard history feature (Win+Shift+V). Text marked by a password manager as "exclude from clipboard history" is never recorded. You can turn the feature off, delete single items, or clear all of it | `%APPDATA%\PearUI\clipboard.dat`, encrypted for your Windows user (DPAPI) |
+| **Clipboard history**: text you copy, and images only if you turn that on | The clipboard history feature (Win+Shift+V). Anything an app (a password manager, for example) marks as excluded from clipboard history is never recorded, whichever of Windows' two ways it uses to mark it ("ExcludeClipboardContentFromMonitorProcessing", or "CanIncludeInClipboardHistory" set to 0). Images are optional and off by default ("Keep copied images" in Settings → Menu Bar): when on, only images copied without any text are kept, up to 8 megapixels each and the 30 most recent unpinned ones. You can turn the feature off, delete single items, or clear all of it (pinned items stay until you unpin or delete them) | `%APPDATA%\PearUI\clipboard.dat`, encrypted for your Windows user (DPAPI). Each kept image is a PNG in `%APPDATA%\PearUI\clips\<id>.bin`, encrypted the same way, and deleted when you delete it or clear the history |
+| **The Shelf** (only if you turn it on) | To remember the files you put on the Shelf between restarts. Only their paths are saved, never the files' contents | `%APPDATA%\PearUI\shelf.json` (plain text) |
 | **Terminal command history**: commands you type in PearUI Terminal | To search your history between sessions | `%APPDATA%\PearUI\terminal-history.json` (plain text). It can be cleared from the terminal's history panel |
 | **Keyboard shortcuts** | PearUI watches key presses to recognise shortcuts such as Win+1 or Alt+Space. It only checks whether a key combination is one of your shortcuts. It does **not** record, store or send what you type | Not saved |
 | **Wi-Fi and Bluetooth status, battery, volume, brightness, now-playing media** | To show them in the menu bar and Control Center, and to let you change them | Read from Windows when needed, not saved |
@@ -23,6 +24,8 @@ To do its job, PearUI uses some information that stays on your device. None of i
 | **Calendar links** (only if you add one) | To show your agenda | `%APPDATA%\PearUI\calendars.dat`, encrypted for your Windows account |
 | **Icon and wallpaper caches** | So icons and wallpapers load quickly | `%LOCALAPPDATA%\PearUI\` |
 | **Error log** | To help fix crashes. It stays on your PC and is never sent automatically | `%APPDATA%\PearUI\error.log` |
+
+Desktop widgets (clock, calendar, battery and system stats) read what they show from Windows on your PC. They add no network requests: the calendar widget shows events from the calendar links you already added, fetched as described under [Network requests](#network-requests).
 
 PearUI never records from your camera or microphone and does not read your contacts or location. It only checks whether a camera or microphone is in use (and by which app) to show the menu bar indicators, and it can switch them off for you when you ask. The calendar feature reads only the calendar links you add yourself.
 

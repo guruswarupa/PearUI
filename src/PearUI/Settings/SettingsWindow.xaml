@@ -264,6 +264,36 @@
                         </StackPanel>
                     </Border>
 
+                    <TextBlock Text="SHELF" Style="{StaticResource GroupLabel}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <CheckBox x:Name="ShelfEnabledBox" Content="Shelf: a place to hold files while you gather them"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Drop files on the Shelf, switch apps, then drag them all out together. It keeps links only: nothing is copied or moved. Open it from a hot corner or a keyboard shortcut (Shortcuts page: Show or hide the Shelf)."/>
+                            <CheckBox x:Name="ShelfEdgeTabBox" Content="Show a tab at the right edge of the screen; drag files onto it to open the Shelf" Margin="22,4,0,9"
+                                      IsEnabled="{Binding IsChecked, ElementName=ShelfEnabledBox}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="WIDGETS" Style="{StaticResource GroupLabel}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <CheckBox x:Name="WidgetsEnabledBox" Content="Show widgets on the desktop"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Widgets sit behind your windows and never take the keyboard focus. Drag one to move it; right-click it to change its size or remove it."/>
+                            <StackPanel x:Name="WidgetsList" IsEnabled="{Binding IsChecked, ElementName=WidgetsEnabledBox}"/>
+                            <Separator/>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Put every widget back at the top right of the main display" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                                <Button x:Name="WidgetsResetButton" Grid.Column="1" Content="Reset positions" Style="{StaticResource FlatButton}" VerticalAlignment="Center"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="FILE EXPLORER" Style="{StaticResource GroupLabel}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -328,6 +358,10 @@
                             <CheckBox x:Name="ShowBatteryPercent" Content="Show battery percentage"/>
                             <Separator/>
                             <CheckBox x:Name="ClipboardHistoryBox" Content="Clipboard history (text only, kept until you clear it)"/>
+                            <CheckBox x:Name="ClipboardImagesBox" Content="Keep copied images" Margin="22,4,0,0"
+                                      IsEnabled="{Binding IsChecked, ElementName=ClipboardHistoryBox}"/>
+                            <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,8"
+                                       Text="Encrypted, stays on this PC. Off by default: screenshots can be private. Turning this off stops saving new images; images already saved stay until you delete them or clear the history."/>
                             <Separator/>
                             <CheckBox x:Name="MenuBarShowNotifications" Content="Notifications (a bell with the list and Do Not Disturb)"/>
                             <CheckBox x:Name="CustomNotifications" Content="Show notifications in PearUI instead of Windows' pop-ups" Margin="22,4,0,0"/>

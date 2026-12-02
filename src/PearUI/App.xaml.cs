@@ -212,6 +212,12 @@ public partial class App : Application
             StageManager.StageManager.Instance.SetEnabled(false);
             StageManager.StageManager.Instance.SetEnabled(true);
         }
+        if (SettingsStore.Current.ShelfEnabled)
+        {
+            Shell.ShelfWindow.Stop();
+            Shell.ShelfWindow.Start();
+        }
+        Widgets.WidgetHost.Instance.Rebuild();
     }
 
     // ===================== settings =====================
@@ -274,6 +280,17 @@ public partial class App : Application
         {
             if (s.QuickLook) Shell.QuickLook.Instance.Start(); else Shell.QuickLook.Instance.Stop();
         }
+
+        // The Shelf reads the edge-tab setting when it starts, so either change restarts it (the saved list is kept).
+        if (changed(x => x.ShelfEnabled) || changed(x => x.ShelfEdgeTab))
+        {
+            Shell.ShelfWindow.Stop();
+            if (s.ShelfEnabled) Shell.ShelfWindow.Start();
+        }
+
+        // Every time: the host compares the saved list with its windows itself (cheap when nothing changed), and also
+        // follows the clock format and the language.
+        Widgets.WidgetHost.Instance.Apply();
 
         if (changed(x => x.MacAppSwitcher) || changed(x => x.ActivityMonitorForTaskManager))
         {
@@ -402,6 +419,7 @@ public partial class App : Application
         _displayDebounce.Stop();
         RebuildMenuBars();
         RebuildDock();
+        Widgets.WidgetHost.Instance.Relayout();
     }
 
     // ===================== public API for windows =====================
@@ -423,6 +441,13 @@ public partial class App : Application
         _clipboardPopup = popup;
         var p = Forms.Cursor.Position;
         popup.ShowAt(p.X, p.Y);
+    }
+
+    /// <summary>Shows or hides the Shelf (only while it is turned on in Settings, Desktop and Stage).</summary>
+    public void ToggleShelf()
+    {
+        if (!SettingsStore.Current.ShelfEnabled) return;
+        Shell.ShelfWindow.Toggle();
     }
 
     /// <summary>Screen position and visible width (pixels) of a window's Dock icon; false when it has none.</summary>
@@ -514,7 +539,8 @@ public partial class App : Application
 
     public bool AllAppsHotkeyOk { get; private set; } = true;
 
-    public void ShowSettings()
+    /// <summary>Opens Settings (or brings it to the front). <paramref name="page"/> is a page tag such as "Desktop"; null keeps the current page.</summary>
+    public void ShowSettings(string page = null)
     {
         if (_settings == null)
         {
@@ -522,6 +548,7 @@ public partial class App : Application
             _settings.Closed += (_, _) => _settings = null;
             _settings.Show();
         }
+        if (page != null) _settings.ShowPage(page);
         if (_settings.WindowState == WindowState.Minimized) _settings.WindowState = WindowState.Normal;
         _settings.Activate();
     }
@@ -635,6 +662,8 @@ public partial class App : Application
     private void Cleanup()
     {
         try { Core.ClipboardHistory.Instance.SaveNow(); } catch { }
+        try { Shell.ShelfWindow.Stop(); } catch { }        // saves shelf.json
+        try { Widgets.WidgetHost.Instance.Stop(); } catch { }
         try { Shell.CursorFinder.Instance.Stop(); } catch { }
         try { Shell.QuickLook.Instance.Stop(); } catch { }
         try { Shell.AppSwitcher.Instance.Stop(); } catch { }   // Alt+Tab is Windows' own again
