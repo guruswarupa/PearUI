@@ -67,6 +67,9 @@ public sealed class WidgetHost
         SystemEvents.SessionSwitch += OnSessionSwitch;
         WindowTracker.Instance.ForegroundChanged += OnForegroundChanged;
         WindowTracker.Instance.ForegroundMoved += OnForegroundMoved;
+        // WindowTracker skips PearUI's own windows, so a PearUI window coming to the front from the desktop (Settings opened
+        // from a widget's "Edit Widgets…", say) is reported here instead; without it raised widgets would stay above it.
+        if (Application.Current != null) Application.Current.Activated += OnAppActivated;
         _timer = new DispatcherTimer(DispatcherPriority.Background);
         _timer.Tick += OnTick;
         Sync();
@@ -81,6 +84,7 @@ public sealed class WidgetHost
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         WindowTracker.Instance.ForegroundChanged -= OnForegroundChanged;
         WindowTracker.Instance.ForegroundMoved -= OnForegroundMoved;
+        if (Application.Current != null) Application.Current.Activated -= OnAppActivated;
         if (_timer != null)
         {
             _timer.Stop();
@@ -443,6 +447,8 @@ public sealed class WidgetHost
         _lastForeground = fg;
         CheckFullScreen();
     }
+
+    private void OnAppActivated(object sender, EventArgs e) => OnForegroundChanged();
 
     /// <summary>Puts every widget above the desktop window <paramref name="desktop"/> when it covers them.</summary>
     private void RaiseAboveDesktop(IntPtr desktop)
