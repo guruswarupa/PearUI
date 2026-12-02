@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests for PearUI's pure logic. The app is a WinExe full of WPF, WinForms and P/Invoke, so instead of referencing it
+       this project compiles the plain-C# files it tests straight from src (see the Linked items). A file listed here
+       must stay free of WPF, WinForms, P/Invoke and SettingsStore, which keeps that logic easy to test. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\PearUI\Core\ClipExclusion.cs" Link="Linked\ClipExclusion.cs" />
+  </ItemGroup>
+
+</Project>
