@@ -105,7 +105,7 @@ internal static class LocIt
         ["Click to open. Right-click or ✕ to quit."] = "Clic per aprire. Clic destro o ✕ per chiudere.",
         ["Click to pause or play"] = "Clic per mettere in pausa o riprodurre",
         ["Clipboard history"] = "Cronologia degli appunti",
-        ["Clipboard history (text only, kept until you clear it)"] = "Cronologia degli appunti (solo testo, conservata finché non la cancelli)",
+        ["Clipboard history (kept until you clear it)"] = "Cronologia degli appunti (conservata finché non la cancelli)",
         ["CLOCK"] = "OROLOGIO",
         ["Close"] = "Chiudi",
         ["Close Editor"] = "Chiudi editor",

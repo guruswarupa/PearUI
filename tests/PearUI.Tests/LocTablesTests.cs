@@ -19,7 +19,7 @@ public class LocTablesTests
         "All", "Text", "Links", "Images", "Search clipboard history",
         "No text copied yet", "No links copied yet", "No images copied yet",
         "Image {0}" + Times + "{1}", "Image, {0} by {1} pixels", "Link, {0}",
-        "Keep copied images",
+        "Clipboard history (kept until you clear it)", "Keep copied images",
         "Encrypted, stays on this PC. Off by default: screenshots can be private. Turning this off stops saving new images; images already saved stay until you delete them or clear the history.",
 
         // calendar link limits (ICalDownload, ICalExpansion)

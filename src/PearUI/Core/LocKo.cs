@@ -105,7 +105,7 @@ internal static class LocKo
         ["Click to open. Right-click or ✕ to quit."] = "클릭하여 열기. 오른쪽 클릭 또는 ✕로 종료.",
         ["Click to pause or play"] = "클릭하여 일시 정지 또는 재생",
         ["Clipboard history"] = "클립보드 기록",
-        ["Clipboard history (text only, kept until you clear it)"] = "클립보드 기록 (텍스트만, 지울 때까지 보관)",
+        ["Clipboard history (kept until you clear it)"] = "클립보드 기록 (지울 때까지 보관)",
         ["CLOCK"] = "시계",
         ["Close"] = "닫기",
         ["Close Editor"] = "편집기 닫기",

@@ -104,7 +104,7 @@ internal static class LocDe
         ["Click to open. Right-click or ✕ to quit."] = "Klicken zum Öffnen. Rechtsklick oder ✕ zum Beenden.",
         ["Click to pause or play"] = "Klicken für Pause oder Wiedergabe",
         ["Clipboard history"] = "Zwischenablageverlauf",
-        ["Clipboard history (text only, kept until you clear it)"] = "Zwischenablageverlauf (nur Text, bleibt bis zum Löschen erhalten)",
+        ["Clipboard history (kept until you clear it)"] = "Zwischenablageverlauf (bleibt bis zum Löschen erhalten)",
         ["CLOCK"] = "UHR",
         ["Close"] = "Schließen",
         ["Close Editor"] = "Editor schließen",

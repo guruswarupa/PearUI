@@ -103,7 +103,7 @@ internal static class LocNl
         ["Click to open. Right-click or ✕ to quit."] = "Klik om te openen. Klik met de rechtermuisknop of op ✕ om te stoppen.",
         ["Click to pause or play"] = "Klik om te pauzeren of af te spelen",
         ["Clipboard history"] = "Klembordgeschiedenis",
-        ["Clipboard history (text only, kept until you clear it)"] = "Klembordgeschiedenis (alleen tekst, bewaard tot je het wist)",
+        ["Clipboard history (kept until you clear it)"] = "Klembordgeschiedenis (bewaard tot je het wist)",
         ["CLOCK"] = "KLOK",
         ["Close"] = "Sluit",
         ["Close Editor"] = "Editor sluiten",

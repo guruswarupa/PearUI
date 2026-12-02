@@ -105,7 +105,7 @@ internal static class LocJa
         ["Click to open. Right-click or ✕ to quit."] = "クリックで開く。右クリックまたは✕で終了。",
         ["Click to pause or play"] = "クリックで一時停止／再生",
         ["Clipboard history"] = "クリップボード履歴",
-        ["Clipboard history (text only, kept until you clear it)"] = "クリップボード履歴（テキストのみ、消去するまで保持）",
+        ["Clipboard history (kept until you clear it)"] = "クリップボード履歴（消去するまで保持）",
         ["CLOCK"] = "時計",
         ["Close"] = "閉じる",
         ["Close Editor"] = "エディタを閉じる",

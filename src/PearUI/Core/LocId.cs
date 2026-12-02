@@ -105,7 +105,7 @@ internal static class LocId
         ["Click to open. Right-click or ✕ to quit."] = "Klik untuk membuka. Klik kanan atau ✕ untuk keluar.",
         ["Click to pause or play"] = "Klik untuk jeda atau putar",
         ["Clipboard history"] = "Riwayat papan klip",
-        ["Clipboard history (text only, kept until you clear it)"] = "Riwayat papan klip (hanya teks, disimpan sampai Anda menghapusnya)",
+        ["Clipboard history (kept until you clear it)"] = "Riwayat papan klip (disimpan sampai Anda menghapusnya)",
         ["CLOCK"] = "JAM",
         ["Close"] = "Tutup",
         ["Close Editor"] = "Tutup Editor",

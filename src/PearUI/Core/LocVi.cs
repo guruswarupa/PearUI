@@ -106,7 +106,7 @@ internal static class LocVi
         ["Click to open. Right-click or ✕ to quit."] = "Nhấp để mở. Chuột phải hoặc ✕ để thoát.",
         ["Click to pause or play"] = "Nhấp để tạm dừng hoặc phát",
         ["Clipboard history"] = "Lịch sử bảng nhớ tạm",
-        ["Clipboard history (text only, kept until you clear it)"] = "Lịch sử bảng nhớ tạm (chỉ văn bản, giữ cho đến khi bạn xóa)",
+        ["Clipboard history (kept until you clear it)"] = "Lịch sử bảng nhớ tạm (giữ cho đến khi bạn xóa)",
         ["CLOCK"] = "ĐỒNG HỒ",
         ["Close"] = "Đóng",
         ["Close Editor"] = "Đóng trình soạn thảo",

@@ -104,7 +104,7 @@ internal static class LocEs
         ["Click to open. Right-click or ✕ to quit."] = "Clic para abrir. Clic derecho o ✕ para salir.",
         ["Click to pause or play"] = "Clic para pausar o reproducir",
         ["Clipboard history"] = "Historial del portapapeles",
-        ["Clipboard history (text only, kept until you clear it)"] = "Historial del portapapeles (solo texto, se conserva hasta que lo borres)",
+        ["Clipboard history (kept until you clear it)"] = "Historial del portapapeles (se conserva hasta que lo borres)",
         ["CLOCK"] = "RELOJ",
         ["Close"] = "Cerrar",
         ["Close Editor"] = "Cerrar editor",

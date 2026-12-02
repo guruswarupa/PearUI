@@ -105,7 +105,7 @@ internal static class LocHi
         ["Click to open. Right-click or ✕ to quit."] = "खोलने के लिए क्लिक करें। बंद करने के लिए राइट-क्लिक करें या ✕ दबाएँ।",
         ["Click to pause or play"] = "रोकने या चलाने के लिए क्लिक करें",
         ["Clipboard history"] = "क्लिपबोर्ड इतिहास",
-        ["Clipboard history (text only, kept until you clear it)"] = "क्लिपबोर्ड इतिहास (केवल टेक्स्ट, आपके साफ़ करने तक रखा जाता है)",
+        ["Clipboard history (kept until you clear it)"] = "क्लिपबोर्ड इतिहास (आपके साफ़ करने तक रखा जाता है)",
         ["CLOCK"] = "घड़ी",
         ["Close"] = "बंद करें",
         ["Close Editor"] = "एडिटर बंद करें",

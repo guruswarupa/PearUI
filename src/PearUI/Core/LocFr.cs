@@ -103,7 +103,7 @@ internal static class LocFr
         ["Click to open. Right-click or ✕ to quit."] = "Cliquez pour ouvrir. Clic droit ou ✕ pour quitter.",
         ["Click to pause or play"] = "Cliquez pour mettre en pause ou lire",
         ["Clipboard history"] = "Historique du presse-papiers",
-        ["Clipboard history (text only, kept until you clear it)"] = "Historique du presse-papiers (texte uniquement, conservé jusqu’à ce que vous l’effaciez)",
+        ["Clipboard history (kept until you clear it)"] = "Historique du presse-papiers (conservé jusqu’à ce que vous l’effaciez)",
         ["CLOCK"] = "HORLOGE",
         ["Close"] = "Fermer",
         ["Close Editor"] = "Fermer l’éditeur",

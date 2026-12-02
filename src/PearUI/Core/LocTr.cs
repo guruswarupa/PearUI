@@ -105,7 +105,7 @@ internal static class LocTr
         ["Click to open. Right-click or ✕ to quit."] = "Açmak için tıklayın. Çıkmak için sağ tıklayın veya ✕’e basın.",
         ["Click to pause or play"] = "Duraklatmak veya oynatmak için tıklayın",
         ["Clipboard history"] = "Pano geçmişi",
-        ["Clipboard history (text only, kept until you clear it)"] = "Pano geçmişi (yalnızca metin, siz temizleyene kadar saklanır)",
+        ["Clipboard history (kept until you clear it)"] = "Pano geçmişi (siz temizleyene kadar saklanır)",
         ["CLOCK"] = "SAAT",
         ["Close"] = "Kapat",
         ["Close Editor"] = "Düzenleyiciyi Kapat",

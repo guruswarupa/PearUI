@@ -105,7 +105,7 @@ internal static class LocRu
         ["Click to open. Right-click or ✕ to quit."] = "Нажмите, чтобы открыть. Правый щелчок или ✕ — выйти.",
         ["Click to pause or play"] = "Нажмите, чтобы приостановить или воспроизвести",
         ["Clipboard history"] = "История буфера обмена",
-        ["Clipboard history (text only, kept until you clear it)"] = "История буфера обмена (только текст, хранится, пока вы не очистите)",
+        ["Clipboard history (kept until you clear it)"] = "История буфера обмена (хранится, пока вы не очистите)",
         ["CLOCK"] = "ЧАСЫ",
         ["Close"] = "Закрыть",
         ["Close Editor"] = "Закрыть редактор",

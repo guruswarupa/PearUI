@@ -105,7 +105,7 @@ internal static class LocZh
         ["Click to open. Right-click or ✕ to quit."] = "点击打开。右键单击或点击 ✕ 退出。",
         ["Click to pause or play"] = "点击暂停或播放",
         ["Clipboard history"] = "剪贴板历史记录",
-        ["Clipboard history (text only, kept until you clear it)"] = "剪贴板历史记录（仅文本，保留到你清除为止）",
+        ["Clipboard history (kept until you clear it)"] = "剪贴板历史记录（保留到你清除为止）",
         ["CLOCK"] = "时钟",
         ["Close"] = "关闭",
         ["Close Editor"] = "关闭编辑器",

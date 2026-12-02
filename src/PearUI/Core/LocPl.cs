@@ -105,7 +105,7 @@ internal static class LocPl
         ["Click to open. Right-click or ✕ to quit."] = "Kliknij, aby otworzyć. Kliknij prawym przyciskiem lub ✕, aby zamknąć.",
         ["Click to pause or play"] = "Kliknij, aby wstrzymać lub odtworzyć",
         ["Clipboard history"] = "Historia schowka",
-        ["Clipboard history (text only, kept until you clear it)"] = "Historia schowka (tylko tekst, przechowywana do czasu wyczyszczenia)",
+        ["Clipboard history (kept until you clear it)"] = "Historia schowka (przechowywana do czasu wyczyszczenia)",
         ["CLOCK"] = "ZEGAR",
         ["Close"] = "Zamknij",
         ["Close Editor"] = "Zamknij edytor",

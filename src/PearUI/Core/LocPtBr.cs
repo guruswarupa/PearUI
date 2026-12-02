@@ -106,7 +106,7 @@ internal static class LocPtBr
         ["Click to open. Right-click or ✕ to quit."] = "Clique para abrir. Clique com o botão direito ou em ✕ para sair.",
         ["Click to pause or play"] = "Clique para pausar ou reproduzir",
         ["Clipboard history"] = "Histórico da área de transferência",
-        ["Clipboard history (text only, kept until you clear it)"] = "Histórico da área de transferência (somente texto, mantido até você limpar)",
+        ["Clipboard history (kept until you clear it)"] = "Histórico da área de transferência (mantido até você limpar)",
         ["CLOCK"] = "RELÓGIO",
         ["Close"] = "Fechar",
         ["Close Editor"] = "Fechar editor",
