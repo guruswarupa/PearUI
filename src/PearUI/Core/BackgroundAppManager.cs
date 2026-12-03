@@ -144,6 +144,8 @@ public static class BackgroundAppManager
     {
         try
         {
+            // An app that closed to the tray (its icon cannot be clicked with the taskbar hidden): send the click, never start it twice.
+            if (TrayActivator.TryRestore(app.ExePath)) return;
             if (app.Target != null) { Launch.Open(app.Target); return; }
             string exe = app.ExePath;
             if (exe == null) return;

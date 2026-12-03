@@ -85,6 +85,8 @@ public class AppSettings
     public bool MenuBarShowNotifications { get; set; } = true;
     /// <summary>Windows notifications show in PearUI's own banners and list instead of Windows' pop-ups.</summary>
     public bool CustomNotifications { get; set; } = true;
+    /// <summary>"Sonoma" (default): the banner looks like current macOS (rounder, translucent, no time, two lines of text). "BigSur": the older look.</summary>
+    public string NotificationStyle { get; set; } = "Sonoma";
     public bool MenuBarShowPrivacy { get; set; } = true;
 
     // macOS-style icons from macOSicons.com (each person uses their own free API key)
@@ -125,6 +127,13 @@ public class AppSettings
     // Dock
     public bool DockEnabled { get; set; } = true;
     public double DockIconSize { get; set; } = 48;
+    /// <summary>
+    /// Corner radius of the Dock plate in DIPs. -1 = automatic (the look PearUI always had). 0 to 50 sets it; a very large value
+    /// (the "Capsule" button stores 999) is cut down to half the plate's height, so the ends stay round at any icon size.
+    /// Windows rounds the blur behind the Dock by a fixed amount and cannot clip it to another shape, so any radius set here draws the
+    /// Dock without the blur (a clean tinted plate, the same at every value). Only the automatic setting keeps the blur.
+    /// </summary>
+    public double DockCornerRadius { get; set; } = -1;
     public bool DockMagnification { get; set; } = true;
     public double DockMagnifiedSize { get; set; } = 80;
     public bool DockAutoHide { get; set; } = true;

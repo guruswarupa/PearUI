@@ -162,7 +162,7 @@
                             <TextBlock Style="{StaticResource Hint}" Text="Wiggle the mouse back and forth quickly and the pointer grows so it is easy to spot."/>
                             <Separator/>
                             <CheckBox x:Name="HideTaskbar" Content="Hide the Windows taskbar while PearUI is running"/>
-                            <TextBlock Style="{StaticResource Hint}" Text="The taskbar comes back automatically when you quit PearUI. The Start menu still opens with the Windows key."/>
+                            <TextBlock Style="{StaticResource Hint}" Text="The taskbar comes back automatically when you quit PearUI. The Start menu still opens with the Windows key. Apps that hide to the tray when you close them have no tray icon to click while the taskbar is hidden: open them from the Dock or from Background apps in the menu bar, and Quit from the Dock's right-click menu."/>
                         </StackPanel>
                     </Border>
 
@@ -400,6 +400,7 @@
                             <Separator/>
                             <CheckBox x:Name="MenuBarShowNotifications" Content="Notifications (a bell with the list and Do Not Disturb)"/>
                             <CheckBox x:Name="CustomNotifications" Content="Show notifications in PearUI instead of Windows' pop-ups" Margin="22,4,0,0"/>
+                            <CheckBox x:Name="NotificationSonoma" Content="Modern banner style (like current macOS: rounder, translucent, no time)" Margin="22,4,0,0"/>
                             <Separator/>
                             <CheckBox x:Name="MenuBarShowDisks" Content="Disks (how full each drive is)"/>
                             <Separator/>
@@ -427,6 +428,24 @@
                                     <TextBlock Text="Small" FontSize="11" Opacity="0.6" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Slider x:Name="DockIconSize" Style="{StaticResource PlainSlider}" Minimum="32" Maximum="96" TickFrequency="2"/>
                                     <TextBlock Text="Large" FontSize="11" Opacity="0.6" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                            <Separator/>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Corner radius"/>
+                                    <TextBlock Text="Setting a radius draws the Dock without the blur behind it, because Windows can only round the blur one way. Default keeps the blur." Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="300"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" FlowDirection="LeftToRight" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Square" FontSize="11" Opacity="0.6" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <Slider x:Name="DockCornerRadius" Style="{StaticResource PlainSlider}" Minimum="0" Maximum="50" TickFrequency="1"/>
+                                    <TextBlock Text="Round" FontSize="11" Opacity="0.6" VerticalAlignment="Center" Margin="8,0,12,0"/>
+                                    <Button x:Name="DockCapsule" Content="Capsule" Margin="0,0,6,0" Click="DockCapsule_Click"/>
+                                    <Button x:Name="DockCornerDefault" Content="Default" Click="DockCornerDefault_Click"/>
                                 </StackPanel>
                             </Grid>
                             <Separator/>

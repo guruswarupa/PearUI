@@ -4,10 +4,17 @@ All notable changes to PearUI are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+- **Apps that close to the tray can be brought back while the taskbar is hidden, and are no longer started twice.** *Why:* with "Hide the Windows taskbar" on, the tray icon of an app such as QQ cannot be clicked, and its only window is parked off-screen, so the Dock and Background apps started the program again (QQ then showed its login screen, "already logged in"). Now, for Electron apps (QQ, Discord, Slack, WhatsApp…), PearUI sends the click its tray icon would have received instead of starting a second copy. Other programs open as before. Settings → General also explains that tray apps are opened from the Dock or Background apps. Reported by @FlozeIII (#51).
+
+### Changed
+- **Notification banners look like current macOS (Sonoma).** The banner has rounder corners (20 instead of 12), a frosted material, a smaller icon, two lines of text at most and no time on the card, and it is a little narrower. Settings → Menu Bar has "Modern banner style" to go back to the older look (`NotificationStyle`: `Sonoma` or `BigSur`). *Note:* Windows' own blur can only round a window's corners a little, so the modern banner is drawn by PearUI: it shows your wallpaper blurred behind it under a light tint (windows open behind it do not show through). Suggested by @FlozeIII (#50).
+
 ### Added
+- **A corner radius for the Dock.** Settings → Dock has a new "Corner radius" slider (0 to 50), a "Capsule" button for a pill-shaped Dock that stays round at any icon size, and "Default" to go back to the usual look. *Why:* the plate had one fixed radius, so a tall Dock looked like a rounded rectangle. *Note:* Windows only rounds the blur behind the Dock a little, so choosing a radius draws the Dock without the blur behind it (the same look at every value); Default keeps the blur. Suggested by @FlozeIII (#49).
 - **The clock can sit in the middle of the menu bar**, as in elementary OS. Turn on "Show the clock in the middle of the menu bar" in Settings → Menu Bar; it is off by default. The status items stay on the right and the app menus stop short of the clock. When the items on the right would reach the clock, it moves back to the right end until there is room again, and a playing song's name is hidden first so the clock can stay in the middle. (#56)
 - **Battery saver switch in the battery menu.** One click turns Windows' Energy Saver on or off. *How:* Windows has no public API for this, so PearUI writes the same internal setting the Windows Settings toggle uses, then reads it back; the switch only flips when Windows reports the change. If the setting can't be read, or a future Windows update ignores the change, the row opens Windows' battery saver page instead, so it never shows a state that isn't real. No administrator rights are needed. (#57)
-- The new text is translated into the same 15 languages as other recent additions (unreviewed by native speakers).
+- The clock and battery saver text is translated into the same 15 languages as other recent additions (unreviewed by native speakers).
 
 ## [1.6.5] - 2026-12-03
 

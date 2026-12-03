@@ -35,9 +35,11 @@ internal static class NotificationCards
     /// One notification card. A click opens its app; the x (or a swipe to the right) dismisses it. When <paramref name="swipe"/> is given it
     /// moves the card itself (the banner moves its whole window); otherwise the card slides within its list.
     /// </summary>
-    public static UIElement Build(NotificationItem n, Action click, Action close, Action<double, bool> swipe = null)
+    public static UIElement Build(NotificationItem n, Action click, Action close, Action<double, bool> swipe = null, bool modern = false)
     {
-        var icon = new Image { Width = 34, Height = 34 };
+        // The modern (Sonoma) banner: a smaller icon, no time on the card (macOS shows it only in Notification Center) and two lines of text.
+        double iconSize = modern ? 32 : 34;
+        var icon = new Image { Width = iconSize, Height = iconSize };
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
         if (!string.IsNullOrEmpty(n.IconSource) && (n.IconSource.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) || File.Exists(n.IconSource)))
             ShellIcons.LoadInto(icon, n.IconSource, 96);
@@ -45,17 +47,20 @@ internal static class NotificationCards
         var app = new TextBlock { Text = n.AppName, FontSize = 11, Opacity = 0.6, TextTrimming = TextTrimming.CharacterEllipsis };
         var time = new TextBlock { Text = Ago(n.Arrived), FontSize = 11, Opacity = 0.5, Margin = new Thickness(8, 0, 0, 0) };
         var head = new DockPanel();
-        DockPanel.SetDock(time, System.Windows.Controls.Dock.Right);
-        head.Children.Add(time);
+        if (!modern)
+        {
+            DockPanel.SetDock(time, System.Windows.Controls.Dock.Right);
+            head.Children.Add(time);
+        }
         head.Children.Add(app);
 
         var title = new TextBlock { Text = n.Title, FontWeight = FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
-        var body = new TextBlock { Text = n.Body, FontSize = 12.5, Opacity = 0.85, TextWrapping = TextWrapping.Wrap, MaxHeight = 54, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
+        var body = new TextBlock { Text = n.Body, FontSize = 12.5, Opacity = 0.85, TextWrapping = TextWrapping.Wrap, MaxHeight = modern ? 36 : 54, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
         body.Visibility = n.Body.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // The app's icon; a tile with its first letter shows until (or unless) the icon is there.
         var letter = new TextBlock { Text = (n.AppName ?? "?").Trim().Length > 0 ? n.AppName.Trim()[..1].ToUpperInvariant() : "?", FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var tile = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Child = letter };
+        var tile = new Border { Width = iconSize, Height = iconSize, CornerRadius = new CornerRadius(modern ? 9 : 8), Child = letter };
         tile.SetResourceReference(Border.BackgroundProperty, "Brush.Accent");
         var iconHost = new Grid { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0) };
         iconHost.Children.Add(tile);
@@ -81,9 +86,9 @@ internal static class NotificationCards
         Grid.SetColumn(x, 1);
         grid.Children.Add(x);
 
-        var card = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 2, 0, 2), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = grid };
-        card.MouseEnter += (_, _) => { card.SetResourceReference(Border.BackgroundProperty, "Brush.Hover"); x.Visibility = Visibility.Visible; time.Visibility = Visibility.Collapsed; };
-        card.MouseLeave += (_, _) => { card.Background = Brushes.Transparent; x.Visibility = Visibility.Collapsed; time.Visibility = Visibility.Visible; };
+        var card = new Border { CornerRadius = new CornerRadius(modern ? 16 : 12), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 2, 0, 2), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = grid };
+        card.MouseEnter += (_, _) => { card.SetResourceReference(Border.BackgroundProperty, "Brush.Hover"); x.Visibility = Visibility.Visible; if (!modern) time.Visibility = Visibility.Collapsed; };
+        card.MouseLeave += (_, _) => { card.Background = Brushes.Transparent; x.Visibility = Visibility.Collapsed; if (!modern) time.Visibility = Visibility.Visible; };
         // ---- press, drag right to dismiss, release: a short press is a click ----
         var slide = new TranslateTransform();
         if (swipe == null) card.RenderTransform = slide;
@@ -146,19 +151,75 @@ internal static class NotificationBanners
         public double HeightPx;
         public double BaseLeft;   // where it rests (DIPs)
 
-        public Banner(NotificationItem n, Action<Banner, bool> done, Action<Banner, double, bool> swipe) : base(SurfaceKind.Popup, noActivate: true)
+        private ImageBrush _blur;
+
+        /// <summary>Shows the part of the blurred wallpaper that is behind the banner, so the frosted fill moves with the card.</summary>
+        public void UpdateBlur()
+        {
+            if (_blur == null || ActualWidth <= 0 || ActualHeight <= 0) return;
+            var screen = Forms.Screen.PrimaryScreen;
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double mw = screen.Bounds.Width, mh = screen.Bounds.Height;
+            _blur.Viewbox = new Rect((Left * dpi - screen.Bounds.Left) / mw, (Top * dpi - screen.Bounds.Top) / mh, ActualWidth * dpi / mw, ActualHeight * dpi / mh);
+        }
+
+        private static bool Modern => !string.Equals(SettingsStore.Current.NotificationStyle, "BigSur", StringComparison.OrdinalIgnoreCase);
+
+        public Banner(NotificationItem n, Action<Banner, bool> done, Action<Banner, double, bool> swipe)
+            // The modern banner is a layered window that WPF draws: Windows' own blur only rounds a window's corners by about 8 DIP, and
+            // the modern look has about 20. The older banner keeps the real blur.
+            : base(Modern ? SurfaceKind.Transparent : SurfaceKind.Popup, noActivate: true)
         {
             Item = n;
             FallbackCornerRadius = 14;
-            Width = 350;
+            Width = Modern ? 330 : 350;
             ShowActivated = false;
             ShowInTaskbar = false;
             Topmost = true;
-            Content = new Border
+            var card = NotificationCards.Build(n, () => done(this, true), () => done(this, false), (dx, final) => swipe(this, dx, final), Modern);
+            if (Modern)
             {
-                Padding = new Thickness(4),
-                Child = NotificationCards.Build(n, () => done(this, true), () => done(this, false), (dx, final) => swipe(this, dx, final)),
-            };
+                bool dark = PearUI.Themes.ThemeManager.IsDark;
+                // Frosted material: the wallpaper, blurred by PearUI (Windows' own blur cannot have corners this round), under the same
+                // tint Finder's sidebar has. If the wallpaper can't be read, a plain translucent gradient is used instead.
+                var screen = Forms.Screen.PrimaryScreen;
+                var blurred = WallpaperBlur.ForMonitor(screen.Bounds.Width, screen.Bounds.Height);
+                Brush fill;
+                if (blurred != null)
+                {
+                    _blur = new ImageBrush(blurred) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox };
+                    fill = _blur;
+                }
+                else
+                {
+                    var g = new LinearGradientBrush(
+                        dark ? Color.FromArgb(0xD2, 0x34, 0x34, 0x3A) : Color.FromArgb(0xD8, 0xFB, 0xFB, 0xFD),
+                        dark ? Color.FromArgb(0xCC, 0x26, 0x26, 0x2B) : Color.FromArgb(0xD0, 0xEE, 0xEE, 0xF2),
+                        new Point(0.5, 0), new Point(0.5, 1));
+                    g.Freeze();
+                    fill = g;
+                }
+                var tint = new Border
+                {
+                    CornerRadius = new CornerRadius(19),
+                    Background = _blur == null ? Brushes.Transparent : new SolidColorBrush(dark ? Color.FromArgb(0x82, 0x1C, 0x1C, 0x20) : Color.FromArgb(0xA6, 0xF7, 0xF7, 0xF9)),
+                };
+                var layers = new Grid { Margin = new Thickness(0) };
+                layers.Children.Add(tint);
+                layers.Children.Add(new Border { Padding = new Thickness(6), Child = card });
+                Content = new Border
+                {
+                    CornerRadius = new CornerRadius(20),
+                    Background = fill,
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x22, 0x00, 0x00, 0x00)),
+                    Child = layers,
+                };
+                LocationChanged += (_, _) => UpdateBlur();
+                SizeChanged += (_, _) => UpdateBlur();
+                Loaded += (_, _) => UpdateBlur();
+            }
+            else Content = new Border { Padding = new Thickness(4), Child = card };
             MouseEnter += (_, _) => Hovered = true;
             MouseLeave += (_, _) => { Hovered = false; Until = DateTime.Now.AddSeconds(3); };
         }

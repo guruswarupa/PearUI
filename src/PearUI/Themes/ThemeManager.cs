@@ -109,6 +109,14 @@ public static class ThemeManager
         Set(r, "Brush.DockPlate", blur
             ? (IsDark ? Color.FromArgb(0x0E, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF))
             : (IsDark ? Color.FromArgb(0xD2, 0x1B, 0x1B, 0x21) : Color.FromArgb(0xDA, 0xF1, 0xF2, 0xF6)));
+        // The Dock plate when the user picked a corner radius: PearUI draws the glass itself, because Windows' blur cannot take that
+        // shape. The same light tint the Settings window has over its blur, with a faint sheen from the top, so it reads as glass.
+        var glass = new LinearGradientBrush(
+            IsDark ? Color.FromArgb(0xA0, 0x34, 0x34, 0x3C) : Color.FromArgb(0xB4, 0xFC, 0xFC, 0xFE),
+            IsDark ? Color.FromArgb(0xA8, 0x1E, 0x1E, 0x24) : Color.FromArgb(0xA8, 0xEC, 0xED, 0xF3),
+            new Point(0.5, 0), new Point(0.5, 1));
+        glass.Freeze();
+        r["Brush.DockPlateGlass"] = glass;
         Set(r, "Brush.DockBorder", IsDark ? Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xC4, 0xFF, 0xFF, 0xFF));
         Set(r, "Brush.DockIndicator", IsDark ? Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xA0, 0x00, 0x00, 0x00));
         Set(r, "Brush.Tooltip", IsDark ? Color.FromArgb(0xF0, 0x3A, 0x3A, 0x3C) : Color.FromArgb(0xF0, 0xEC, 0xEC, 0xEC));
