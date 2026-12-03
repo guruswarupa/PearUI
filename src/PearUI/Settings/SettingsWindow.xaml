@@ -435,7 +435,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Corner radius"/>
-                                    <TextBlock Text="Above 14 a thin tinted rim shows around the blur, because Windows only rounds the blur a little." Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="300"/>
+                                    <TextBlock Text="Above 20 the Dock is drawn without the blur behind it, because Windows only rounds the blur a little." Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="300"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" FlowDirection="LeftToRight" Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="Square" FontSize="11" Opacity="0.6" VerticalAlignment="Center" Margin="0,0,8,0"/>

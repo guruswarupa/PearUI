@@ -5,7 +5,7 @@ All notable changes to PearUI are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
-- **A corner radius for the Dock.** Settings → Dock has a new "Corner radius" slider (0 to 50), a "Capsule" button for a pill-shaped Dock that stays round at any icon size, and "Default" to go back to the usual look. *Why:* the plate had one fixed radius, so a tall Dock looked like a rounded rectangle. *Note:* Windows only rounds the blur behind the Dock a little, so above 14 the blur is pulled in from the edge and a thin tinted rim shows around it. Suggested by @FlozeIII (#49).
+- **A corner radius for the Dock.** Settings → Dock has a new "Corner radius" slider (0 to 50), a "Capsule" button for a pill-shaped Dock that stays round at any icon size, and "Default" to go back to the usual look. *Why:* the plate had one fixed radius, so a tall Dock looked like a rounded rectangle. *Note:* Windows only rounds the blur behind the Dock a little, so up to a radius of 20 the blur is pulled in a little from the edge, and above 20 (Capsule) the Dock is drawn without the blur. Suggested by @FlozeIII (#49).
 
 ## [1.6.5] - 2026-12-03
 

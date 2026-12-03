@@ -63,8 +63,12 @@ public partial class DockWindow : OverlayWindow
 
     private readonly Forms.Screen _screen;
     private static double ConfiguredRadius => SettingsStore.Current.DockCornerRadius;
+    // Windows rounds the blur by a fixed 8 DIP, so a rounder plate needs the blur pulled in from its edge (see DockBackdropWindow.InsetFor).
+    // Up to a radius of 20 that is a rim of 3.5 DIP at most; rounder than that it looked like a dark block inside a pale rim, so the
+    // Dock is drawn without the blur instead: a clean tinted capsule.
+    private static bool BlurFitsRadius => ConfiguredRadius < 0 || ConfiguredRadius <= DockBackdropWindow.MaxBlurRadius;
     private double _plateRadius = DockBackdropWindow.PlateRadius;   // the radius the plate was last laid out with (DIPs)
-    private readonly DockBackdropWindow _backdrop = Backdrop.BlurAvailable ? new DockBackdropWindow() : null;
+    private readonly DockBackdropWindow _backdrop = Backdrop.BlurAvailable && BlurFitsRadius ? new DockBackdropWindow() : null;
     private readonly Dictionary<string, ItemView> _views = new();
     private List<Item> _items = new();
     private AppBar _appBar;
@@ -1037,11 +1041,13 @@ internal sealed class DockBackdropWindow : OverlayWindow
 
     public const double PlateRadius = 14;
     public const double Inset = 2;
+    /// <summary>The roundest plate the blur is still used for.</summary>
+    public const double MaxBlurRadius = 20;
 
     /// <summary>
     /// How far the blur is kept inside the plate. Windows rounds the blur by 8 DIP and nothing can change that, so for a rounder plate
     /// the blur's corners would stick out past the plate's curve. Pulling the blur in by 0.29 × (radius − 8) keeps its corners inside
-    /// the curve (the same geometry as the comment above); a very round Dock gets a thin tinted rim around the blur.
+    /// the curve (the same geometry as the comment above); up to <see cref="MaxBlurRadius"/> that leaves a rim of 3.5 DIP at most.
     /// </summary>
     public static double InsetFor(double plateRadius) => Math.Max(Inset, (plateRadius - 8) * 0.2929);
 }
