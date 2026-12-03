@@ -129,6 +129,12 @@ public partial class DockWindow : OverlayWindow
         _edgeTimer.Tick += (_, _) => EdgeTick();
         _slowTimer.Tick += (_, _) => SlowTick();
         ThemeManager.ThemeChanged += OnThemeChanged;
+        if (_backdrop == null && Backdrop.BlurAvailable)
+        {
+            // A chosen corner radius: no blur window behind the plate, so the plate is the glass itself (see ThemeManager).
+            Plate.SetResourceReference(Border.BackgroundProperty, "Brush.DockPlateGlass");
+            Plate.BorderThickness = new Thickness(1);
+        }
     }
 
     /// <summary>Shows the blurred backdrop and the dock above it.</summary>
