@@ -569,6 +569,11 @@ internal static class LocNl
         ["Uptime"] = "Looptijd",
         ["Use a 24 hour clock"] = "24-uursklok gebruiken",
         ["Show the clock in the middle of the menu bar"] = "De klok in het midden van de menubalk tonen",
+        ["Efficiency mode"] = "Efficiëntiemodus",
+        ["With Energy Saver"] = "Met Batterijbesparing",
+        ["Always"] = "Altijd",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Verbruikt minder energie: PearUI controleert de batterij, het netwerk en de vensters minder vaak, vernieuwt widgets minder vaak, slaat vensteranimaties over en vraagt Windows om het op de zuinigste kernen uit te voeren. ‘Met Batterijbesparing’ zet de modus aan zodra Batterijbesparing van Windows aan staat.",
         ["Use the App's Own Icon"] = "Het eigen icoon van de app gebruiken",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Gebruik “+ Agenda toevoegen” hierboven om je Google Agenda te koppelen.",
         ["Version"] = "Versie",

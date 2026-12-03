@@ -112,6 +112,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         AutoCheckUpdates.IsChecked = S.AutoCheckUpdates;
         UpdateStatus.Text = S.LastUpdateCheck > DateTime.MinValue ? "Last checked " + S.LastUpdateCheck.ToLocalTime().ToString("g") : "";
         ThemeBox.SelectedIndex = S.Theme switch { "Light" => 1, "Dark" => 2, _ => 0 };
+        EfficiencyModeBox.SelectedIndex = S.EfficiencyMode switch { "On" => 1, "Off" => 2, _ => 0 };
         AccentBox.SelectedItem = ThemeManager.AccentNames.Contains(S.Accent) ? S.Accent : "System";
         UseBlur.IsChecked = S.UseBlur;
         TerminalOpacity.Value = S.TerminalOpacity;
@@ -290,6 +291,12 @@ public partial class SettingsWindow : Shell.OverlayWindow
         HotBR.SelectionChanged += (_, _) => HotCornerPicked(HotBR, () => S.HotCornerBottomRight, v => S.HotCornerBottomRight = v);
 
         ThemeBox.SelectionChanged += (_, _) => { if (_loading) return; S.Theme = ThemeBox.SelectedIndex switch { 1 => "Light", 2 => "Dark", _ => "System" }; Changed(); };
+        EfficiencyModeBox.SelectionChanged += (_, _) =>
+        {
+            if (_loading || EfficiencyModeBox.SelectedItem is not ComboBoxItem item) return;
+            S.EfficiencyMode = item.Tag as string ?? "Auto";
+            Changed();
+        };
         AccentBox.SelectionChanged += (_, _) => { if (_loading) return; S.Accent = AccentBox.SelectedItem as string ?? "System"; Changed(); };
         HotkeyBox.SelectionChanged += (_, _) =>
         {

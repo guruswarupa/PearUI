@@ -587,6 +587,11 @@ internal static class LocEs
         ["Uptime"] = "Tiempo de actividad",
         ["Use a 24 hour clock"] = "Usar reloj de 24 horas",
         ["Show the clock in the middle of the menu bar"] = "Mostrar el reloj en el centro de la barra de menús",
+        ["Efficiency mode"] = "Modo de eficiencia",
+        ["With Energy Saver"] = "Con Ahorro de batería",
+        ["Always"] = "Siempre",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Consume menos energía: PearUI comprueba la batería, la red y las ventanas con menos frecuencia, actualiza los widgets con menos frecuencia, omite las animaciones de las ventanas y pide a Windows que lo ejecute en sus núcleos más eficientes. «Con Ahorro de batería» lo activa siempre que el ahorro de batería de Windows esté activado.",
         ["Use the App's Own Icon"] = "Usar el icono propio de la app",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Usa “+ Añadir calendario” arriba para conectar tu Google Calendar.",
         ["Version"] = "Versión",

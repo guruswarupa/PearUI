@@ -588,6 +588,11 @@ internal static class LocPl
         ["Uptime"] = "Czas pracy",
         ["Use a 24 hour clock"] = "Użyj zegara 24-godzinnego",
         ["Show the clock in the middle of the menu bar"] = "Pokazuj zegar na środku paska menu",
+        ["Efficiency mode"] = "Tryb wydajności",
+        ["With Energy Saver"] = "Z oszczędzaniem baterii",
+        ["Always"] = "Zawsze",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Zużywa mniej energii: PearUI rzadziej sprawdza baterię, sieć i okna, rzadziej odświeża widżety, pomija animacje okien i prosi system Windows o uruchamianie go na najbardziej energooszczędnych rdzeniach. „Z oszczędzaniem baterii” włącza ten tryb, gdy w systemie Windows jest włączone oszczędzanie baterii.",
         ["Use the App's Own Icon"] = "Użyj własnej ikony aplikacji",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Użyj „+ Dodaj kalendarz” powyżej, aby połączyć Kalendarz Google.",
         ["Version"] = "Wersja",

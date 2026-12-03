@@ -98,9 +98,10 @@ public sealed class WindowTracker : IDisposable
         Hook(Win32.EVENT_OBJECT_LOCATIONCHANGE, Win32.EVENT_OBJECT_LOCATIONCHANGE);
         Hook(Win32.EVENT_OBJECT_NAMECHANGE, Win32.EVENT_OBJECT_NAMECHANGE);
 
-        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1.5) };
+        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Efficiency.Interval(Poll.WindowTracker) };
         _timer.Tick += (_, _) => Refresh();
         _timer.Start();
+        Efficiency.Changed += () => _timer.Interval = Efficiency.Interval(Poll.WindowTracker);
         Refresh();
         UpdateForeground(Win32.GetForegroundWindow());
     }

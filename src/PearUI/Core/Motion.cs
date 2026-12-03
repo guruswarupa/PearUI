@@ -64,10 +64,10 @@ internal static class Motion
     }
 
     /// <summary>
-    /// True when Windows' "Animation effects" is off (Settings → Accessibility → Visual effects). New motion checks this and
-    /// jumps straight to its end state instead of animating.
+    /// True when Windows' "Animation effects" is off (Settings → Accessibility → Visual effects) or Efficiency mode is on.
+    /// New motion checks this and jumps straight to its end state instead of animating.
     /// </summary>
-    public static bool Reduced => !SystemParameters.ClientAreaAnimation;
+    public static bool Reduced => !SystemParameters.ClientAreaAnimation || Efficiency.Active;
 
     // ---------- start after the first frame ----------
     /// <summary>

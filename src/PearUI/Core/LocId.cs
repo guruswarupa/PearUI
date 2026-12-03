@@ -576,6 +576,11 @@ internal static class LocId
         ["Uptime"] = "Waktu aktif",
         ["Use a 24 hour clock"] = "Gunakan jam 24 jam",
         ["Show the clock in the middle of the menu bar"] = "Tampilkan jam di tengah bilah menu",
+        ["Efficiency mode"] = "Mode efisiensi",
+        ["With Energy Saver"] = "Dengan Penghemat baterai",
+        ["Always"] = "Selalu",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Menghemat daya: PearUI lebih jarang memeriksa baterai, jaringan, dan jendela, lebih jarang memperbarui widget, melewati animasi jendela, dan meminta Windows menjalankannya pada inti yang paling efisien. “Dengan Penghemat baterai” menyalakannya setiap kali Penghemat baterai Windows aktif.",
         ["Use the App's Own Icon"] = "Gunakan ikon bawaan aplikasi",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Gunakan “+ Tambah kalender” di atas untuk menghubungkan Google Kalender Anda.",
         ["Version"] = "Versi",

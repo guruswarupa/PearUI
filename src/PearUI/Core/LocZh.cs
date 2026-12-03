@@ -591,6 +591,11 @@ internal static class LocZh
         ["Uptime"] = "运行时间",
         ["Use a 24 hour clock"] = "使用 24 小时制时钟",
         ["Show the clock in the middle of the menu bar"] = "在菜单栏中间显示时钟",
+        ["Efficiency mode"] = "效率模式",
+        ["With Energy Saver"] = "随节电模式",
+        ["Always"] = "始终",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "更省电：PearUI 会降低检查电池、网络和窗口的频率，降低小组件的刷新频率，跳过窗口动画，并请求 Windows 在最高效的核心上运行它。选择“随节电模式”后，只要 Windows 节电模式开启，此模式就会开启。",
         ["Use the App's Own Icon"] = "使用应用自带图标",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "使用上面的“+ 添加日历”连接你的 Google 日历。",
         ["Version"] = "版本",

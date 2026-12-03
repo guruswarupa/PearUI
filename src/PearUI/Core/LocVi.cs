@@ -605,6 +605,11 @@ internal static class LocVi
         ["Uptime"] = "Thời gian hoạt động",
         ["Use a 24 hour clock"] = "Dùng định dạng 24 giờ",
         ["Show the clock in the middle of the menu bar"] = "Hiển thị đồng hồ ở giữa thanh menu",
+        ["Efficiency mode"] = "Chế độ hiệu quả",
+        ["With Energy Saver"] = "Cùng Tiết kiệm pin",
+        ["Always"] = "Luôn bật",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Dùng ít năng lượng hơn: PearUI kiểm tra pin, mạng và cửa sổ ít thường xuyên hơn, làm mới tiện ích ít thường xuyên hơn, bỏ qua hiệu ứng động của cửa sổ và yêu cầu Windows chạy nó trên các lõi tiết kiệm nhất. “Cùng Tiết kiệm pin” bật chế độ này mỗi khi Tiết kiệm pin của Windows đang bật.",
         ["Use the App's Own Icon"] = "Dùng biểu tượng gốc của ứng dụng",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Nhấn “+ Thêm lịch” ở trên để kết nối Google Lịch của bạn.",
         ["Version"] = "Phiên bản",

@@ -29,6 +29,9 @@
     <Compile Include="..\..\src\PearUI\Core\ICalExpansion.cs" Link="Linked\ICalExpansion.cs" />
     <Compile Include="..\..\src\PearUI\MenuBar\ClockPlacement.cs" Link="Linked\ClockPlacement.cs" />
     <Compile Include="..\..\src\PearUI\Core\EnergySaverState.cs" Link="Linked\EnergySaverState.cs" />
+    <Compile Include="..\..\src\PearUI\Shell\HotCornerGeometry.cs" Link="Linked\HotCornerGeometry.cs" />
+    <Compile Include="..\..\src\PearUI\Core\ChangeGate.cs" Link="Linked\ChangeGate.cs" />
+    <Compile Include="..\..\src\PearUI\Core\EfficiencyPolicy.cs" Link="Linked\EfficiencyPolicy.cs" />
     <Compile Include="..\..\src\PearUI\Core\InputSourceLabel.cs" Link="Linked\InputSourceLabel.cs" />
   </ItemGroup>
 

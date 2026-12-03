@@ -190,6 +190,16 @@ public static class AudioVolume
         return m;
     }
 
+    /// <summary>Both in one visit to the device (the menu bar asks every few seconds): volume -1 when there is no output.</summary>
+    public static (float Volume, bool Mute) GetVolumeAndMute()
+    {
+        var ep = GetEndpoint();
+        if (ep == null) return (-1, false);
+        ep.GetMasterVolumeLevelScalar(out float v);
+        ep.GetMute(out bool m);
+        return (v, m);
+    }
+
     /// <summary>Every microphone Windows has switched on (apps may use any of them, not only the default one).</summary>
     private static List<IAudioEndpointVolume> Microphones()
     {

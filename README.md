@@ -190,7 +190,8 @@ Shortcuts work in every app and stay quiet in full-screen games and videos. `Win
 
 - **Real blur and rounded corners**, with a clean fallback if Windows' *Transparency effects* is off.
 - **Your shortcuts still work:** `Win` + `E`, `Win` + `D`, `Win` + `Tab` and the rest are untouched. `Win` + `T` opens the Terminal.
-- **Starts first at sign-in**, at high priority, so your desktop is ready quickly.
+- **Starts first at sign-in**, at high priority, so your desktop is ready quickly, then drops back to normal priority once it has settled.
+- **Efficiency mode** (Settings → General) makes PearUI lighter on battery: it checks the network, battery and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. By default it follows Windows' Energy Saver; it can also be always on or off.
 - **The Windows taskbar** can be hidden while PearUI runs. It always comes back when PearUI quits, even after a crash.
 - **Stays out of the way** of games, movies and presentations: the Windows key and Hot Corners do nothing in a full-screen app.
 

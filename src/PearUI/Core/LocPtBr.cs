@@ -599,6 +599,11 @@ internal static class LocPtBr
         ["Uptime"] = "Tempo ativo",
         ["Use a 24 hour clock"] = "Usar relógio de 24 horas",
         ["Show the clock in the middle of the menu bar"] = "Mostrar o relógio no centro da barra de menus",
+        ["Efficiency mode"] = "Modo de eficiência",
+        ["With Energy Saver"] = "Com Economia de bateria",
+        ["Always"] = "Sempre",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Usa menos energia: o PearUI verifica a bateria, a rede e as janelas com menos frequência, atualiza os widgets com menos frequência, pula as animações das janelas e pede ao Windows para executá-lo nos núcleos mais eficientes. “Com Economia de bateria” o ativa sempre que a Economia de bateria do Windows estiver ativada.",
         ["Use the App's Own Icon"] = "Usar o ícone original do app",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Use “+ Adicionar calendário” acima para conectar seu Google Agenda.",
         ["Version"] = "Versão",

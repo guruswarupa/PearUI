@@ -581,6 +581,11 @@ internal static class LocIt
         ["Uptime"] = "Tempo di attività",
         ["Use a 24 hour clock"] = "Usa l’orologio a 24 ore",
         ["Show the clock in the middle of the menu bar"] = "Mostra l’orologio al centro della barra dei menu",
+        ["Efficiency mode"] = "Modalità efficienza",
+        ["With Energy Saver"] = "Con Risparmio batteria",
+        ["Always"] = "Sempre",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Consuma meno energia: PearUI controlla batteria, rete e finestre meno spesso, aggiorna i widget meno spesso, salta le animazioni delle finestre e chiede a Windows di eseguirlo sui core più efficienti. «Con Risparmio batteria» la attiva ogni volta che il risparmio batteria di Windows è attivo.",
         ["Use the App's Own Icon"] = "Usa l’icona propria dell’app",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Usa “+ Aggiungi calendario” qui sopra per collegare il tuo Google Calendar.",
         ["Version"] = "Versione",

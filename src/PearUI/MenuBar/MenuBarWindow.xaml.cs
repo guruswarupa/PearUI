@@ -84,15 +84,20 @@ public partial class MenuBarWindow : OverlayWindow
         UpdateClock();
         UpdateStatus();
         _clockTimer.Start();
+        _statusTimer.Interval = Efficiency.Interval(Poll.MenuBarStatus);
         _statusTimer.Start();
+        Efficiency.Changed += OnEfficiencyChanged;
         SystemStatus.MediaChanged += OnMediaChanged;
         _ = SystemStatus.InitMediaAsync();
         BackgroundAppService.Instance.Changed += OnBackgroundChanged;
         BackgroundAppService.Instance.Start();
     }
 
+    private void OnEfficiencyChanged() => _statusTimer.Interval = Efficiency.Interval(Poll.MenuBarStatus);
+
     private void OnClosed(object sender, EventArgs e)
     {
+        Efficiency.Changed -= OnEfficiencyChanged;
         WindowTracker.Instance.ForegroundChanged -= OnForegroundChanged;
         WindowTracker.Instance.ForegroundChanged -= ReassertOnTop;
         _clockTimer.Stop();
@@ -369,7 +374,7 @@ public partial class MenuBarWindow : OverlayWindow
         }
 
         // Network
-        var net = SystemStatus.GetNetwork();
+        var net = SystemStatus.GetNetworkCached();
         WifiGlyph.Text = net.Connected && !net.IsWifi ? "" : "";
         WifiGlyph.Opacity = net.Connected ? 1 : 0.35;
         WifiButton.ToolTip = net.Connected ? (net.Name ?? "Connected") : "Not connected";
@@ -379,9 +384,8 @@ public partial class MenuBarWindow : OverlayWindow
             ? Visibility.Visible : Visibility.Collapsed;
 
         // Volume
-        float v = AudioVolume.GetVolume();
-        if (v < 0) { await Task.Delay(150); v = AudioVolume.GetVolume(); }   // Windows briefly has no answer while it reshuffles audio devices: ask again
-        bool mute = AudioVolume.GetMute();
+        var (v, mute) = AudioVolume.GetVolumeAndMute();
+        if (v < 0) { await Task.Delay(150); (v, mute) = AudioVolume.GetVolumeAndMute(); }   // Windows briefly has no answer while it reshuffles audio devices: ask again
         // Once the sound item has shown, it stays: while Windows has no answer (headphones connecting, devices switching) it keeps its last look.
         // It is only hidden on a PC that has never had a sound device.
         if (v >= 0) { _volumeSeen = true; VolumeButton.Visibility = Visibility.Visible; }

@@ -59,7 +59,12 @@ public class LocTablesTests
         "Battery saver", "Turn on or off in Windows Settings",
         // settings: clock in the middle of the menu bar (SettingsWindow ClockCentered)
         "Show the clock in the middle of the menu bar",
+        // settings: Efficiency mode (SettingsWindow EfficiencyModeBox)
+        "Efficiency mode", "With Energy Saver", "Always", EfficiencyHint,
     };
+
+    public const string EfficiencyHint =
+        "Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on.";
 
     [Fact]
     public void The_calendar_limit_texts_are_the_ones_the_code_shows()

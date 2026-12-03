@@ -167,13 +167,18 @@ public partial class DockWindow : OverlayWindow
 
         WindowTracker.Instance.AppsChanged += RebuildItems;
         RebuildItems();
+        _edgeTimer.Interval = Efficiency.Interval(Poll.DockEdge);
         _edgeTimer.Start();
         _slowTimer.Start();
         SlowTick();
+        Efficiency.Changed += OnEfficiencyChanged;
     }
+
+    private void OnEfficiencyChanged() => _edgeTimer.Interval = Efficiency.Interval(Poll.DockEdge);
 
     private void OnClosed(object sender, EventArgs e)
     {
+        Efficiency.Changed -= OnEfficiencyChanged;
         WindowTracker.Instance.AppsChanged -= RebuildItems;
         ThemeManager.ThemeChanged -= OnThemeChanged;
         StopRendering();

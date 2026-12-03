@@ -20,11 +20,23 @@ public sealed class HotCorners : IDisposable
     private DateTime _enteredAt;
     private bool _fired;
 
+    private ScreenRect[] _screens;      // monitor bounds, read again only when the displays change
+    private int _lastX = int.MinValue, _lastY = int.MinValue;
+
     public HotCorners()
     {
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
     }
+
+    /// <summary>How often the pointer is checked (Efficiency mode checks less often).</summary>
+    public TimeSpan Interval { get => _timer.Interval; set => _timer.Interval = value; }
+
+    private void OnDisplaysChanged(object sender, EventArgs e) => _screens = null;
+
+    private static ScreenRect[] ReadScreens() =>
+        Forms.Screen.AllScreens.Select(sc => new ScreenRect(sc.Bounds.Left, sc.Bounds.Top, sc.Bounds.Right, sc.Bounds.Bottom)).ToArray();
 
     private void Tick()
     {
@@ -32,26 +44,24 @@ public sealed class HotCorners : IDisposable
         if (s.HotCornerTopLeft == "None" && s.HotCornerTopRight == "None" &&
             s.HotCornerBottomLeft == "None" && s.HotCornerBottomRight == "None") return;
         if (!Win32.GetCursorPos(out var p)) return;
-        if ((Forms.Control.MouseButtons & (Forms.MouseButtons.Left | Forms.MouseButtons.Right)) != 0) return; // dragging
+        // Most ticks end here: the pointer has not moved, and no corner is waiting for its dwell or re-arm.
+        bool moved = p.X != _lastX || p.Y != _lastY;
+        _lastX = p.X; _lastY = p.Y;
+        if (!moved && _current == null) return;
 
-        var b = Forms.Screen.FromPoint(new System.Drawing.Point(p.X, p.Y)).Bounds;
-        string corner = null;
-        bool left = p.X <= b.Left + CornerPx, right = p.X >= b.Right - 1 - CornerPx;
-        bool top = p.Y <= b.Top + CornerPx, bottom = p.Y >= b.Bottom - 1 - CornerPx;
-        if (top && left) corner = "TL";
-        else if (top && right) corner = "TR";
-        else if (bottom && left) corner = "BL";
-        else if (bottom && right) corner = "BR";
+        _screens ??= ReadScreens();
+        var (corner, screen) = HotCornerGeometry.CornerAt(p.X, p.Y, _screens, CornerPx);
+        if (corner != null && (Forms.Control.MouseButtons & (Forms.MouseButtons.Left | Forms.MouseButtons.Right)) != 0)
+        {
+            _lastX = int.MinValue;   // dragging: look again on the next tick, so letting go in the corner still counts
+            return;
+        }
 
         if (corner == null)
         {
-            if (_current != null)
-            {
-                // Re-arm only after moving clearly away from the corner.
-                bool far = Math.Min(Math.Abs(p.X - b.Left), Math.Abs(p.X - b.Right)) > RearmPx ||
-                           Math.Min(Math.Abs(p.Y - b.Top), Math.Abs(p.Y - b.Bottom)) > RearmPx;
-                if (far) { _current = null; _fired = false; }
-            }
+            // Re-arm only after moving clearly away from the corner.
+            if (_current != null && (screen == null || HotCornerGeometry.FarFromCorners(p.X, p.Y, screen.Value, RearmPx)))
+            { _current = null; _fired = false; }
             return;
         }
 
@@ -77,5 +87,9 @@ public sealed class HotCorners : IDisposable
         }
     }
 
-    public void Dispose() => _timer.Stop();
+    public void Dispose()
+    {
+        _timer.Stop();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
+    }
 }

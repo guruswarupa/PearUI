@@ -591,6 +591,11 @@ internal static class LocRu
         ["Uptime"] = "Время работы",
         ["Use a 24 hour clock"] = "Использовать 24-часовой формат",
         ["Show the clock in the middle of the menu bar"] = "Показывать часы в центре строки меню",
+        ["Efficiency mode"] = "Режим эффективности",
+        ["With Energy Saver"] = "Вместе с экономией заряда",
+        ["Always"] = "Всегда",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Расходует меньше энергии: PearUI реже проверяет батарею, сеть и окна, реже обновляет виджеты, пропускает анимации окон и просит Windows выполнять его на самых энергоэффективных ядрах. «Вместе с экономией заряда» включает режим, когда в Windows включена экономия заряда.",
         ["Use the App's Own Icon"] = "Использовать собственный значок приложения",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Используйте «+ Добавить календарь» выше, чтобы подключить Google Календарь.",
         ["Version"] = "Версия",

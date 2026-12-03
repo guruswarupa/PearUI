@@ -578,6 +578,11 @@ internal static class LocDe
         ["Uptime"] = "Betriebszeit",
         ["Use a 24 hour clock"] = "24-Stunden-Uhr verwenden",
         ["Show the clock in the middle of the menu bar"] = "Uhr in der Mitte der Menüleiste anzeigen",
+        ["Efficiency mode"] = "Effizienzmodus",
+        ["With Energy Saver"] = "Mit Energiesparmodus",
+        ["Always"] = "Immer",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Spart Energie: PearUI prüft Akku, Netzwerk und Fenster seltener, aktualisiert Widgets seltener, verzichtet auf Fensteranimationen und bittet Windows, es auf den effizientesten Kernen auszuführen. „Mit Energiesparmodus“ schaltet ihn ein, sobald der Energiesparmodus von Windows aktiv ist.",
         ["Use the App's Own Icon"] = "Eigenes Symbol der App verwenden",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Verwenden Sie oben „+ Kalender hinzufügen“, um Ihren Google Kalender zu verbinden.",
         ["View"] = "Ansicht",

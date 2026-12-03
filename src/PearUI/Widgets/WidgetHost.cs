@@ -72,7 +72,16 @@ public sealed class WidgetHost
         if (Application.Current != null) Application.Current.Activated += OnAppActivated;
         _timer = new DispatcherTimer(DispatcherPriority.Background);
         _timer.Tick += OnTick;
+        Efficiency.Changed += OnEfficiencyChanged;
         Sync();
+        Schedule();
+    }
+
+    /// <summary>Efficiency mode changes how often timed widgets refresh: refresh now and plan from there.</summary>
+    private void OnEfficiencyChanged()
+    {
+        if (!_running || Paused) return;
+        UpdateAll();
         Schedule();
     }
 
@@ -81,6 +90,7 @@ public sealed class WidgetHost
     {
         if (!_running) return;
         _running = false;
+        Efficiency.Changed -= OnEfficiencyChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         WindowTracker.Instance.ForegroundChanged -= OnForegroundChanged;
         WindowTracker.Instance.ForegroundMoved -= OnForegroundMoved;
@@ -343,7 +353,7 @@ public sealed class WidgetHost
     private static DateTime NextDueFor(WidgetContent c, DateTime now)
     {
         if (c.NeedsSeconds) return now.Date.AddSeconds(Math.Floor(now.TimeOfDay.TotalSeconds) + 1);
-        if (c.Interval is TimeSpan t) return now + t;
+        if (c.Interval is TimeSpan t) return now + EfficiencyPolicy.WidgetInterval(t, Efficiency.Active);
         return now.Date.AddMinutes(Math.Floor(now.TimeOfDay.TotalMinutes) + 1); // on the minute
     }
 

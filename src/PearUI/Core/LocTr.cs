@@ -589,6 +589,11 @@ internal static class LocTr
         ["Uptime"] = "Çalışma süresi",
         ["Use a 24 hour clock"] = "24 saatlik saat kullan",
         ["Show the clock in the middle of the menu bar"] = "Saati menü çubuğunun ortasında göster",
+        ["Efficiency mode"] = "Verimlilik modu",
+        ["With Energy Saver"] = "Pil tasarrufuyla",
+        ["Always"] = "Her zaman",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "Daha az güç kullanır: PearUI pili, ağı ve pencereleri daha seyrek denetler, widget’ları daha seyrek yeniler, pencere animasyonlarını atlar ve Windows’tan kendisini en verimli çekirdeklerde çalıştırmasını ister. “Pil tasarrufuyla” seçeneği, Windows pil tasarrufu açık olduğunda bu modu açar.",
         ["Use the App's Own Icon"] = "Uygulamanın kendi simgesini kullan",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "Google Takviminizi bağlamak için yukarıdaki “+ Takvim ekle”yi kullanın.",
         ["Version"] = "Sürüm",

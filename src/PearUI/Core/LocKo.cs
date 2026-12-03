@@ -590,6 +590,11 @@ internal static class LocKo
         ["Uptime"] = "가동 시간",
         ["Use a 24 hour clock"] = "24시간 시계 사용",
         ["Show the clock in the middle of the menu bar"] = "메뉴 막대 가운데에 시계 표시",
+        ["Efficiency mode"] = "효율 모드",
+        ["With Energy Saver"] = "배터리 절약 모드와 함께",
+        ["Always"] = "항상",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "전력을 덜 사용합니다. PearUI가 배터리, 네트워크, 창을 덜 자주 확인하고, 위젯을 덜 자주 새로 고치며, 창 애니메이션을 건너뛰고, Windows에 가장 효율적인 코어에서 실행하도록 요청합니다. ‘배터리 절약 모드와 함께’를 선택하면 Windows 배터리 절약 모드가 켜질 때마다 켜집니다.",
         ["Use the App's Own Icon"] = "앱 고유 아이콘 사용",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "위의 “+ 캘린더 추가”를 사용하여 Google 캘린더를 연결하세요.",
         ["Version"] = "버전",

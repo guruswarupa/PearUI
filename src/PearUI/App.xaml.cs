@@ -143,6 +143,7 @@ public partial class App : Application
         Guard("migrate icons", MacIcons.Migrate);
         Guard("language", Loc.Init);
         Guard("theme", ThemeManager.Initialize);
+        Guard("efficiency mode", Efficiency.Start);   // before anything reads its polling intervals
         Guard("window tracker", () => WindowTracker.Instance.Start());
         Guard("app list", () =>
         {
@@ -166,7 +167,11 @@ public partial class App : Application
         Guard("glass check", () => _glassApplied = Backdrop.BlurAvailable);
         Guard("popups", CreatePopups);
         Guard("tray icon", CreateTray);
-        Guard("hot corners", () => _hotCorners = new Shell.HotCorners());
+        Guard("hot corners", () =>
+        {
+            _hotCorners = new Shell.HotCorners { Interval = Efficiency.Interval(Poll.HotCorners) };
+            Efficiency.Changed += () => { if (_hotCorners != null) _hotCorners.Interval = Efficiency.Interval(Poll.HotCorners); };
+        });
         Guard("window fitter", () => _windowFitter = new WindowFitter());
         Guard("caption buttons", () => _captionHider = new WindowControls.CaptionButtonHider());
         Guard("window controls hook", () => _hookInjector = new WindowControls.WindowHookInjector());
@@ -189,6 +194,15 @@ public partial class App : Application
 
         Guard("update checks", StartUpdateChecks);
         Guard("memory trimmer", MemoryTrimmer.Start);
+
+        // The High priority above is for sign-in only: once everything has loaded, go back to Normal, as Explorer runs.
+        var settle = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(30) };
+        settle.Tick += (_, _) =>
+        {
+            settle.Stop();
+            try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch { }
+        };
+        settle.Start();
 
         // "PearUI.exe --terminal": also open the Terminal once everything is up.
         if (e.Args.Any(a => a.Equals("--terminal", StringComparison.OrdinalIgnoreCase)))

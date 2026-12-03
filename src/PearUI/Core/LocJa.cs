@@ -591,6 +591,11 @@ internal static class LocJa
         ["Uptime"] = "稼働時間",
         ["Use a 24 hour clock"] = "24時間表示の時計を使う",
         ["Show the clock in the middle of the menu bar"] = "時計をメニューバーの中央に表示",
+        ["Efficiency mode"] = "効率モード",
+        ["With Energy Saver"] = "バッテリーセーバーと連動",
+        ["Always"] = "常に",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "電力を節約します。PearUI はバッテリー、ネットワーク、ウィンドウの確認とウィジェットの更新を減らし、ウィンドウのアニメーションを省き、最も効率的なコアで動作するよう Windows に求めます。「バッテリーセーバーと連動」では、Windows のバッテリーセーバーがオンのときにオンになります。",
         ["Use the App's Own Icon"] = "Appの標準アイコンを使う",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "上の「+ カレンダーを追加」からGoogleカレンダーを接続してください。",
         ["Version"] = "バージョン",

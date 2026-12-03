@@ -45,6 +45,30 @@ public static class SystemStatus
         catch { return new NetworkInfo(false, false, null); }
     }
 
+    private static ChangeGate _networkGate;
+    private static NetworkInfo _network;
+
+    /// <summary>
+    /// The network as of the last change Windows reported (read again at least every 30 seconds), for the menu bar's
+    /// frequent status refresh. Things the user opens on purpose call GetNetwork for a fresh answer.
+    /// </summary>
+    public static NetworkInfo GetNetworkCached()
+    {
+        if (_networkGate == null)
+        {
+            _networkGate = new ChangeGate(TimeSpan.FromSeconds(30));
+            try { NetworkInformation.NetworkStatusChanged += _ => _networkGate.Changed(); }
+            catch { _networkGate = null; return GetNetwork(); }   // no change events here: read every time as before
+        }
+        if (_network == null || _networkGate.ShouldRead(DateTime.UtcNow))
+        {
+            var token = _networkGate.BeginRead();
+            _network = GetNetwork();
+            _networkGate.EndRead(token, DateTime.UtcNow);
+        }
+        return _network;
+    }
+
     // ---------- radios (Wi-Fi / Bluetooth) ----------
     public static async Task<Radio> GetRadioAsync(RadioKind kind)
     {

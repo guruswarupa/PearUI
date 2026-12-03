@@ -7,8 +7,51 @@ internal static class PrivacyUsage
 {
     private const string Store = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
 
+    /// <summary>What the consent store said last time, read again only after Windows writes to it (or every 30 seconds).</summary>
+    private sealed class Consent
+    {
+        public readonly ChangeGate Gate = new(TimeSpan.FromSeconds(30));
+        public PearUI.Native.RegistryWatcher Watcher;
+        public List<string> Apps = new();
+        public bool Denied;
+    }
+
+    private static readonly Dictionary<string, Consent> Cache = new();
+    private static readonly object CacheLock = new();
+
+    private static Consent Read(string capability)
+    {
+        Consent c;
+        lock (CacheLock)
+        {
+            if (!Cache.TryGetValue(capability, out c))
+            {
+                Cache[capability] = c = new Consent();
+                var gate = c.Gate;
+                c.Watcher = new PearUI.Native.RegistryWatcher(Registry.CurrentUser, Store + capability, gate.Changed);
+            }
+            if (c.Watcher?.Watching != true || c.Gate.ShouldRead(DateTime.UtcNow))   // without a watch, read every time as before
+            {
+                var token = c.Gate.BeginRead();
+                c.Apps = ReadApps(capability);
+                c.Denied = ReadDenied(capability);
+                c.Gate.EndRead(token, DateTime.UtcNow);
+            }
+        }
+        return c;
+    }
+
     /// <summary>Names of the apps using the device ("microphone" or "webcam"), empty when none is.</summary>
     public static List<string> InUse(string capability)
+    {
+        var apps = new List<string>(Read(capability).Apps);
+        // The microphone is also reported by the audio system itself, which is the most reliable sign that something is recording.
+        if (capability == "microphone") { try { apps.AddRange(PearUI.Native.AppAudio.ActiveRecorders()); } catch { } }
+        if (capability == "webcam") { try { apps.AddRange(PearUI.Native.CameraActivity.ActiveApps()); } catch { } }   // Windows' own camera activity report
+        return apps.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static List<string> ReadApps(string capability)
     {
         var apps = new List<string>();
         try
@@ -30,10 +73,7 @@ internal static class PrivacyUsage
             }
         }
         catch { }
-        // The microphone is also reported by the audio system itself, which is the most reliable sign that something is recording.
-        if (capability == "microphone") { try { apps.AddRange(PearUI.Native.AppAudio.ActiveRecorders()); } catch { } }
-        if (capability == "webcam") { try { apps.AddRange(PearUI.Native.CameraActivity.ActiveApps()); } catch { } }   // Windows' own camera activity report
-        return apps.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return apps;
     }
 
     /// <summary>Started using it and has not stopped (Windows writes a stop time of 0 while it is in use).</summary>
@@ -46,7 +86,9 @@ internal static class PrivacyUsage
     }
 
     /// <summary>True when access for every app is switched off in Windows' privacy settings.</summary>
-    public static bool AccessOff(string capability)
+    public static bool AccessOff(string capability) => Read(capability).Denied;
+
+    private static bool ReadDenied(string capability)
     {
         try
         {
@@ -64,5 +106,6 @@ internal static class PrivacyUsage
             k.SetValue("Value", allow ? "Allow" : "Deny", RegistryValueKind.String);
         }
         catch { }
+        lock (CacheLock) if (Cache.TryGetValue(capability, out var c)) c.Gate.Changed();   // read it fresh next time, without waiting for the notification
     }
 }

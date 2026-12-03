@@ -124,7 +124,7 @@ public static class WindowAnimator
         }
 
         Snap snap = null;
-        if (SettingsStore.Current.WindowAnimations && Win32.IsWindow(hwnd) && Win32.IsIconic(hwnd) && !WindowHookInjector.IsAboveUs(hwnd))
+        if (SettingsStore.Current.WindowAnimations && !Efficiency.Active && Win32.IsWindow(hwnd) && Win32.IsIconic(hwnd) && !WindowHookInjector.IsAboveUs(hwnd))
             lock (Snaps)
                 if (Snaps.TryGetValue(hwnd, out snap)) Snaps.Remove(hwnd);
         if (snap == null || DateTime.Now - snap.At > TimeSpan.FromHours(6)) { PlainRestore(); return; }
@@ -205,7 +205,7 @@ public static class WindowAnimator
     {
         try
         {
-            if (!SettingsStore.Current.WindowAnimations) return false;
+            if (!SettingsStore.Current.WindowAnimations || Efficiency.Active) return false;   // Efficiency mode skips them too
             if (GameDetector.IsGameProcess(hwnd)) return false;   // games are left alone
             if (hwnd == IntPtr.Zero || !Win32.IsWindow(hwnd) || !Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd)) return false;
             if (WindowHookInjector.IsAboveUs(hwnd)) return false;   // Windows would refuse the close/minimise anyway

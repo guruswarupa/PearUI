@@ -195,6 +195,11 @@ public class AppSettings
     public List<string> WindowControlsExcludedApps { get; set; } = new();
     /// <summary>Animate closing and minimising with the window buttons: a fade on close, a genie into the Dock on minimise.</summary>
     public bool WindowAnimations { get; set; } = true;
+    /// <summary>
+    /// Efficiency mode: "Auto" (while Windows' Energy Saver is on), "On" or "Off". While it is on, PearUI checks things
+    /// less often, refreshes widgets less often, skips window animations, and asks Windows for EcoQoS.
+    /// </summary>
+    public string EfficiencyMode { get; set; } = "Auto";
     /// <summary>Hide the standard Windows minimize / maximize / close buttons.</summary>
     public bool HideWindowsCaptionButtons { get; set; }
     /// <summary>Keep app windows out of the menu bar / Dock / Stage Manager area.</summary>

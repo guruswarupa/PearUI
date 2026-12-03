@@ -591,6 +591,11 @@ internal static class LocHi
         ["Uptime"] = "अपटाइम",
         ["Use a 24 hour clock"] = "24 घंटे वाली घड़ी इस्तेमाल करें",
         ["Show the clock in the middle of the menu bar"] = "घड़ी को मेन्यू बार के बीच में दिखाएँ",
+        ["Efficiency mode"] = "दक्षता मोड",
+        ["With Energy Saver"] = "बैटरी सेवर के साथ",
+        ["Always"] = "हमेशा",
+        ["Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."] =
+            "कम ऊर्जा का उपयोग करता है: PearUI बैटरी, नेटवर्क और विंडो की जाँच कम बार करता है, विजेट कम बार रीफ़्रेश करता है, विंडो एनिमेशन छोड़ देता है और Windows से इसे सबसे कुशल कोर पर चलाने के लिए कहता है। “बैटरी सेवर के साथ” चुनने पर यह तब चालू होता है जब Windows का बैटरी सेवर चालू हो।",
         ["Use the App's Own Icon"] = "ऐप का अपना आइकन इस्तेमाल करें",
         ["Use “+ Add calendar” above to connect your Google Calendar."] = "अपना Google कैलेंडर जोड़ने के लिए ऊपर \"+ कैलेंडर जोड़ें\" इस्तेमाल करें।",
         ["Version"] = "वर्शन",

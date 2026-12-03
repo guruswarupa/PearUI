@@ -4,6 +4,18 @@ All notable changes to PearUI are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- **Efficiency mode.** Settings → General → "Efficiency mode": *With Energy Saver* (the default), *Always* or *Off*. While it is on, PearUI refreshes the menu bar every 15 seconds instead of 3, checks windows, the Dock edge and Hot Corners less often, refreshes widgets at most every 10 seconds, skips window animations, treats motion as reduced, and asks Windows to run it as an efficient background process (EcoQoS, low memory priority). With Energy Saver it follows Windows' own Energy Saver switch, also while plugged in. *Measured* on one laptop over 30 seconds of idle desktop: PearUI used 37% fewer CPU cycles with the mode on, and drew 22 frames instead of 96. The setting is `EfficiencyMode` (`Auto`, `On`, `Off`) in settings.json.
+- The Efficiency mode text is translated into the same 15 languages as other recent additions (unreviewed by native speakers).
+
+### Changed
+- **PearUI does less work while the desktop is idle**, with or without Efficiency mode. *Why:* a per-task profile showed the idle cost came from a few checks that repeated work whose answer had not changed. *What changed:*
+  - Hot Corners skip their check while the pointer has not moved, and read the display layout once (again when it changes) instead of on every tick (6% of PearUI's idle CPU to under 1%).
+  - The microphone and camera indicator reads Windows' privacy settings only when they change, watched through the registry, with a re-read every 30 seconds in case a change is missed (2% to 0.2%).
+  - The menu bar's network icon is updated when Windows reports a network change, with the same 30-second safety re-read (3% to 0.4%). Control Center and About This PC still read the network directly.
+  - The volume icon asks the sound device once per refresh instead of twice (1.2% to 0.7%).
+- **PearUI goes back to normal priority after start-up.** It still starts at high priority so the desktop is ready quickly, and drops to normal 30 seconds later, once start-up work is done.
+
 ### Fixed
 - **One failing start-up step no longer leaves PearUI running with no menu bar or Dock.** *Why:* an error in any part of start-up (a hook, a widget, a setting) stopped everything after it, so the process stayed alive with nothing on screen (issue #63). Each step now runs on its own, and a failing one is written to `error.log` with its name.
 

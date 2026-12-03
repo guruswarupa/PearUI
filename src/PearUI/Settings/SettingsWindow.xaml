@@ -163,6 +163,20 @@
                             <Separator/>
                             <CheckBox x:Name="HideTaskbar" Content="Hide the Windows taskbar while PearUI is running"/>
                             <TextBlock Style="{StaticResource Hint}" Text="The taskbar comes back automatically when you quit PearUI. The Start menu still opens with the Windows key. Apps that hide to the tray when you close them have no tray icon to click while the taskbar is hidden: open them from the Dock or from Background apps in the menu bar, and Quit from the Dock's right-click menu."/>
+                            <Separator/>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Efficiency mode" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="EfficiencyModeBox" Grid.Column="1" MinWidth="190" VerticalAlignment="Center" Style="{StaticResource MacCombo}">
+                                    <ComboBoxItem Tag="Auto" Content="With Energy Saver"/>
+                                    <ComboBoxItem Tag="On" Content="Always"/>
+                                    <ComboBoxItem Tag="Off" Content="Off"/>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock Style="{StaticResource Hint}" Text="Uses less power: PearUI checks the battery, network and windows less often, refreshes widgets less often, skips window animations and asks Windows to run it on its most efficient cores. With Energy Saver turns it on whenever Windows' Energy Saver is on."/>
                         </StackPanel>
                     </Border>
 
