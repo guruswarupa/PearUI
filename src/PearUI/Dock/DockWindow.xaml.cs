@@ -62,7 +62,10 @@ public partial class DockWindow : OverlayWindow
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
     private readonly Forms.Screen _screen;
-    private readonly DockBackdropWindow _backdrop = Backdrop.BlurAvailable ? new DockBackdropWindow() : null;
+    // The blur is clipped by Windows' own corners, so it only fits a plate that is not rounder than DockBackdropWindow.PlateRadius.
+    private static double ConfiguredRadius => SettingsStore.Current.DockCornerRadius;
+    private static bool BlurFitsRadius => ConfiguredRadius < 0 || ConfiguredRadius <= DockBackdropWindow.PlateRadius;
+    private readonly DockBackdropWindow _backdrop = Backdrop.BlurAvailable && BlurFitsRadius ? new DockBackdropWindow() : null;
     private readonly Dictionary<string, ItemView> _views = new();
     private List<Item> _items = new();
     private AppBar _appBar;
@@ -526,7 +529,10 @@ public partial class DockWindow : OverlayWindow
         Plate.Height = PlateHeight;
         // With real blur the radius must match what DWM can clip (see DockBackdropWindow);
         // the see-through fallback is drawn entirely by WPF and can be rounder.
-        Plate.CornerRadius = new CornerRadius(_backdrop != null ? DockBackdropWindow.PlateRadius : Math.Min(18, PlateHeight * 0.3));
+        double radius = ConfiguredRadius < 0
+            ? (_backdrop != null ? DockBackdropWindow.PlateRadius : Math.Min(18, PlateHeight * 0.3))
+            : Math.Min(ConfiguredRadius, PlateHeight / 2);   // never more than a capsule
+        Plate.CornerRadius = new CornerRadius(radius);
 
         double zoneTop = plateBottom - (mag + Pad * 2 + DotSpace) - 8;
         Canvas.SetLeft(HoverZone, x0 - 24);

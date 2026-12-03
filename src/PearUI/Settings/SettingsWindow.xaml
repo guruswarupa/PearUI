@@ -428,6 +428,24 @@
                                 </StackPanel>
                             </Grid>
                             <Separator/>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Corner radius"/>
+                                    <TextBlock Text="Above 14 the Dock is drawn without the blur behind it, because Windows only rounds the blur a little." Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="300"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" FlowDirection="LeftToRight" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Square" FontSize="11" Opacity="0.6" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <Slider x:Name="DockCornerRadius" Style="{StaticResource PlainSlider}" Minimum="0" Maximum="50" TickFrequency="1"/>
+                                    <TextBlock Text="Round" FontSize="11" Opacity="0.6" VerticalAlignment="Center" Margin="8,0,12,0"/>
+                                    <Button x:Name="DockCapsule" Content="Capsule" Margin="0,0,6,0" Click="DockCapsule_Click"/>
+                                    <Button x:Name="DockCornerDefault" Content="Default" Click="DockCornerDefault_Click"/>
+                                </StackPanel>
+                            </Grid>
+                            <Separator/>
                             <CheckBox x:Name="DockMagnification" Content="Magnification"/>
                             <Grid Style="{StaticResource Row}">
                                 <Grid.ColumnDefinitions>

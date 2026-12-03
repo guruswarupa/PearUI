@@ -141,6 +141,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
 
         DockEnabled.IsChecked = S.DockEnabled;
         DockIconSize.Value = S.DockIconSize;
+        DockCornerRadius.Value = S.DockCornerRadius < 0 ? 14 : Math.Min(S.DockCornerRadius, DockCornerRadius.Maximum);
         DockMagnification.IsChecked = S.DockMagnification;
         DockMagnifiedSize.Value = S.DockMagnifiedSize;
         DockAutoHide.IsChecked = S.DockAutoHide;
@@ -291,6 +292,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
                 HotkeyError.Visibility = App.Instance.LauncherHotkeyOk ? Visibility.Collapsed : Visibility.Visible);
         };
         DockIconSize.ValueChanged += (_, e) => { if (_loading) return; S.DockIconSize = e.NewValue; Changed(); };
+        DockCornerRadius.ValueChanged += (_, e) => { if (_loading) return; S.DockCornerRadius = Math.Round(e.NewValue); Changed(); };
         DockMagnifiedSize.ValueChanged += (_, e) => { if (_loading) return; S.DockMagnifiedSize = e.NewValue; Changed(); };
     }
 
@@ -455,6 +457,21 @@ public partial class SettingsWindow : Shell.OverlayWindow
             row.Children.Add(keys); row.Children.Add(label); row.Children.Add(on); row.Children.Add(edit); row.Children.Add(remove);
             ShortcutsList.Children.Add(row);
         }
+    }
+
+    /// <summary>A pill-shaped Dock: the value is cut down to half the plate's height, so it stays a capsule at any icon size.</summary>
+    private void DockCapsule_Click(object sender, RoutedEventArgs e)
+    {
+        S.DockCornerRadius = 999;
+        _loading = true; DockCornerRadius.Value = DockCornerRadius.Maximum; _loading = false;
+        Changed();
+    }
+
+    private void DockCornerDefault_Click(object sender, RoutedEventArgs e)
+    {
+        S.DockCornerRadius = -1;
+        _loading = true; DockCornerRadius.Value = 14; _loading = false;
+        Changed();
     }
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
