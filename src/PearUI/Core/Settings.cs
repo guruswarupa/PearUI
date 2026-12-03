@@ -126,8 +126,8 @@ public class AppSettings
     /// <summary>
     /// Corner radius of the Dock plate in DIPs. -1 = automatic (the look PearUI always had). 0 to 50 sets it; a very large value
     /// (the "Capsule" button stores 999) is cut down to half the plate's height, so the ends stay round at any icon size.
-    /// Windows rounds the blur behind the Dock by a fixed amount, so up to a radius of 20 the blur is pulled in a little from the edge
-    /// to stay inside the plate's curve; a rounder Dock is drawn without the blur.
+    /// Windows rounds the blur behind the Dock by a fixed amount and cannot clip it to another shape, so any radius set here draws the
+    /// Dock without the blur (a clean tinted plate, the same at every value). Only the automatic setting keeps the blur.
     /// </summary>
     public double DockCornerRadius { get; set; } = -1;
     public bool DockMagnification { get; set; } = true;
