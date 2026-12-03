@@ -62,10 +62,9 @@ public partial class DockWindow : OverlayWindow
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
     private readonly Forms.Screen _screen;
-    // The blur is clipped by Windows' own corners, so it only fits a plate that is not rounder than DockBackdropWindow.PlateRadius.
     private static double ConfiguredRadius => SettingsStore.Current.DockCornerRadius;
-    private static bool BlurFitsRadius => ConfiguredRadius < 0 || ConfiguredRadius <= DockBackdropWindow.PlateRadius;
-    private readonly DockBackdropWindow _backdrop = Backdrop.BlurAvailable && BlurFitsRadius ? new DockBackdropWindow() : null;
+    private double _plateRadius = DockBackdropWindow.PlateRadius;   // the radius the plate was last laid out with (DIPs)
+    private readonly DockBackdropWindow _backdrop = Backdrop.BlurAvailable ? new DockBackdropWindow() : null;
     private readonly Dictionary<string, ItemView> _views = new();
     private List<Item> _items = new();
     private AppBar _appBar;
@@ -533,6 +532,7 @@ public partial class DockWindow : OverlayWindow
             ? (_backdrop != null ? DockBackdropWindow.PlateRadius : Math.Min(18, PlateHeight * 0.3))
             : Math.Min(ConfiguredRadius, PlateHeight / 2);   // never more than a capsule
         Plate.CornerRadius = new CornerRadius(radius);
+        _plateRadius = radius;
 
         double zoneTop = plateBottom - (mag + Pad * 2 + DotSpace) - 8;
         Canvas.SetLeft(HoverZone, x0 - 24);
@@ -622,7 +622,7 @@ public partial class DockWindow : OverlayWindow
         if (_backdrop == null || _backdrop.Handle == IntPtr.Zero) return;
         bool show = !_fullScreenHidden && IsVisible;
         double offset = HideOffset.Y;
-        double inset = DockBackdropWindow.Inset;
+        double inset = DockBackdropWindow.InsetFor(_plateRadius);
         int px = _winLeftPx + (int)Math.Round((x + inset) * _scale);
         int py = _winTopPx + (int)Math.Round((y + inset + offset) * _scale);
         int pw = (int)Math.Round((w - inset * 2) * _scale);
@@ -1037,4 +1037,11 @@ internal sealed class DockBackdropWindow : OverlayWindow
 
     public const double PlateRadius = 14;
     public const double Inset = 2;
+
+    /// <summary>
+    /// How far the blur is kept inside the plate. Windows rounds the blur by 8 DIP and nothing can change that, so for a rounder plate
+    /// the blur's corners would stick out past the plate's curve. Pulling the blur in by 0.29 × (radius − 8) keeps its corners inside
+    /// the curve (the same geometry as the comment above); a very round Dock gets a thin tinted rim around the blur.
+    /// </summary>
+    public static double InsetFor(double plateRadius) => Math.Max(Inset, (plateRadius - 8) * 0.2929);
 }
