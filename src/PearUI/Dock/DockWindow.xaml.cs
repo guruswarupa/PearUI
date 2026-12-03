@@ -133,7 +133,6 @@ public partial class DockWindow : OverlayWindow
         {
             // A chosen corner radius: no blur window behind the plate, so the plate is the glass itself (see ThemeManager).
             Plate.SetResourceReference(Border.BackgroundProperty, "Brush.DockPlateGlass");
-            Plate.BorderThickness = new Thickness(1);
         }
     }
 
