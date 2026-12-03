@@ -53,7 +53,7 @@ public partial class MenuBarWindow : OverlayWindow
         InitTitleBarDrag();
         LogoButton.MouseEnter += Title_MouseEnter;
         AppNameButton.MouseEnter += Title_MouseEnter;
-        SizeChanged += (_, _) => FitMedia();
+        SizeChanged += (_, _) => { FitMedia(); PlaceClock(SettingsStore.Current); };
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -266,6 +266,42 @@ public partial class MenuBarWindow : OverlayWindow
             : now.ToString(s.ClockShowSeconds ? "h:mm:ss tt" : "h:mm tt", CultureInfo.CurrentCulture);
         ClockText.Text = s.ClockShowDate ? now.ToString("ddd d MMM", CultureInfo.CurrentCulture) + "   " + time : time;
         ReserveClockWidth(s, now);
+        PlaceClock(s);
+    }
+
+    /// <summary>The clock's width in the middle of the bar (its text plus 6 DIPs of padding each side), used in both
+    /// places so the fit check gives the same answer before and after the clock moves.</summary>
+    private double CenteredClockWidth => ClockText.ActualWidth + 12;
+
+    /// <summary>
+    /// With ClockCentered on, the clock sits in the middle of the bar (as in elementary OS) while the status items leave
+    /// it room, and the app menus are clipped a gap before it. Otherwise, or while the items don't leave room, it stays
+    /// at the right end. Runs with every tick and on resize, and moves the clock only when its place changes.
+    /// </summary>
+    private void PlaceClock(AppSettings s)
+    {
+        bool inCenter = CenterHost.Child == ClockButton;
+        double clock = CenteredClockWidth;
+        double right = RightPanel.ActualWidth + RightPanel.Margin.Left + RightPanel.Margin.Right;
+        if (!inCenter) right -= ClockButton.ActualWidth + ClockButton.Margin.Left + ClockButton.Margin.Right;
+        bool center = s.ClockCentered && ClockText.ActualWidth > 0 && ClockPlacement.FitsCentered(ActualWidth, right, clock);
+
+        if (center != inCenter)
+        {
+            if (center) { RightPanel.Children.Remove(ClockButton); CenterHost.Child = ClockButton; }
+            else { CenterHost.Child = null; RightPanel.Children.Add(ClockButton); }
+            ClockButton.Padding = center ? new Thickness(6, 0, 6, 0) : new Thickness(0, 0, 6, 0);
+            ClockButton.Margin = center ? new Thickness(0, 3, 0, 3) : new Thickness(0, 3, 1, 3);
+            ClockText.TextAlignment = center ? TextAlignment.Center : TextAlignment.Right;
+        }
+
+        double limit = center ? ClockPlacement.LeftLimit(ActualWidth, clock, LeftPanel.Margin.Left) : double.PositiveInfinity;
+        if (LeftPanel.MaxWidth != limit)
+        {
+            LeftPanel.MaxWidth = limit;
+            // a capped panel left on Stretch would sit centred in its column
+            LeftPanel.HorizontalAlignment = center ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        }
     }
 
     /// <summary>
@@ -287,7 +323,6 @@ public partial class MenuBarWindow : OverlayWindow
         var ft = new FormattedText(template, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(ClockText.FontFamily, ClockText.FontStyle, ClockText.FontWeight, ClockText.FontStretch),
             ClockText.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        ClockText.TextAlignment = TextAlignment.Right;
         ClockText.MinWidth = Math.Ceiling(ft.WidthIncludingTrailingWhitespace) + 1;
     }
 
@@ -368,7 +403,15 @@ public partial class MenuBarWindow : OverlayWindow
             var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
             LeftPanel.Measure(inf);
             RightPanel.Measure(inf);
-            bool crowded = LeftPanel.DesiredSize.Width + RightPanel.DesiredSize.Width + 40 > ActualWidth;
+            bool crowded;
+            if (SettingsStore.Current.ClockCentered)
+            {
+                // the song's name gives way first, so the clock can stay in the middle
+                double right = RightPanel.DesiredSize.Width;
+                if (RightPanel.Children.Contains(ClockButton)) right -= ClockButton.DesiredSize.Width;
+                crowded = !ClockPlacement.FitsCentered(ActualWidth, right, CenteredClockWidth);
+            }
+            else crowded = LeftPanel.DesiredSize.Width + RightPanel.DesiredSize.Width + 40 > ActualWidth;
             MediaText.Visibility = crowded ? Visibility.Collapsed : Visibility.Visible;
             MediaGlyph.Margin = crowded ? new Thickness(0) : new Thickness(0, 0, 6, 0);
         }

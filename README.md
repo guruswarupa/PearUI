@@ -45,6 +45,9 @@ Windows is powerful, but its desktop can feel cluttered. PearUI gives it a calme
 
 A slim menu bar runs across the top of every display: the pear menu (Settings, Sleep, Restart, Shut Down, Lock…), the name of the app you're using with its File / Edit / View / Window / Help menus, and on the right your now-playing track, battery, Wi‑Fi, volume, search, Control Center and the clock.
 
+- **Clock in the middle:** turn on "Show the clock in the middle of the menu bar" in Settings → Menu Bar to keep the date and time in the centre of the bar, as in elementary OS. When the items on the right leave it no room, it moves back to the right until there is.
+- **Battery saver:** the battery menu has a switch that turns Windows' Energy Saver on or off. If Windows doesn't take the change, the row opens Windows' own battery saver page instead.
+
 The Dock holds your pinned and running apps. Icons grow as you hover, bounce when an app starts, and a small dot marks the ones that are running. It slides away when you don't need it and returns when you push the pointer to the bottom edge.
 
 - **Window previews:** hover an app to see live thumbnails and titles of all its windows, then click one to jump to it.

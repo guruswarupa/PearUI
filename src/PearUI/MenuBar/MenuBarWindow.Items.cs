@@ -147,7 +147,9 @@ public partial class MenuBarWindow
         var panel = RightPanel.Children;
         var others = Visible().Where(i => i != item && i.Button.Visibility == Visibility.Visible).ToList();
         int before = others.Count(o => o.Button.TranslatePoint(new Point(o.Button.ActualWidth / 2, 0), RightPanel).X < p.X);
-        int target = before < others.Count ? panel.IndexOf(others[before].Button) : panel.IndexOf(ClockButton);
+        // past the last item: before the clock, or at the end while the clock sits in the middle of the bar
+        int target = before < others.Count ? panel.IndexOf(others[before].Button)
+            : panel.Contains(ClockButton) ? panel.IndexOf(ClockButton) : panel.Count;
         int cur = panel.IndexOf(item.Button);
         if (target > cur) target--;
         if (target == cur) return;

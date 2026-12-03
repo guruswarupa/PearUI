@@ -27,6 +27,8 @@
     <Compile Include="..\..\src\PearUI\Core\ShelfStore.cs" Link="Linked\ShelfStore.cs" />
     <Compile Include="..\..\src\PearUI\Core\ICalDownload.cs" Link="Linked\ICalDownload.cs" />
     <Compile Include="..\..\src\PearUI\Core\ICalExpansion.cs" Link="Linked\ICalExpansion.cs" />
+    <Compile Include="..\..\src\PearUI\MenuBar\ClockPlacement.cs" Link="Linked\ClockPlacement.cs" />
+    <Compile Include="..\..\src\PearUI\Core\EnergySaverState.cs" Link="Linked\EnergySaverState.cs" />
   </ItemGroup>
 
   <!-- The language tables are plain dictionaries (Loc.cs itself needs WPF and SettingsStore, so it stays out). -->

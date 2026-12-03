@@ -383,6 +383,8 @@
                             <CheckBox x:Name="ClockShowSeconds" Content="Show seconds"/>
                             <Separator/>
                             <CheckBox x:Name="Clock24Hour" Content="Use a 24 hour clock"/>
+                            <Separator/>
+                            <CheckBox x:Name="ClockCentered" Content="Show the clock in the middle of the menu bar"/>
                         </StackPanel>
                     </Border>
                     <TextBlock Text="STATUS ITEMS" Style="{StaticResource GroupLabel}"/>

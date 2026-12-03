@@ -71,6 +71,8 @@ public class AppSettings
     public bool ClockShowSeconds { get; set; }
     public bool ClockShowDate { get; set; } = true;
     public bool Clock24Hour { get; set; }
+    /// <summary>The clock sits in the middle of the menu bar instead of at its right end (it goes back there while it doesn't fit).</summary>
+    public bool ClockCentered { get; set; }
     public bool ShowBatteryPercent { get; set; } = true;
     public bool ClipboardHistory { get; set; } = true;
     /// <summary>Clipboard history also keeps copied images (encrypted, on this PC only). Off by default: screenshots can be private.</summary>

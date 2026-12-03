@@ -4,6 +4,11 @@ All notable changes to PearUI are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- **The clock can sit in the middle of the menu bar**, as in elementary OS. Turn on "Show the clock in the middle of the menu bar" in Settings → Menu Bar; it is off by default. The status items stay on the right and the app menus stop short of the clock. When the items on the right would reach the clock, it moves back to the right end until there is room again, and a playing song's name is hidden first so the clock can stay in the middle. (#56)
+- **Battery saver switch in the battery menu.** One click turns Windows' Energy Saver on or off. *How:* Windows has no public API for this, so PearUI writes the same internal setting the Windows Settings toggle uses, then reads it back; the switch only flips when Windows reports the change. If the setting can't be read, or a future Windows update ignores the change, the row opens Windows' battery saver page instead, so it never shows a state that isn't real. No administrator rights are needed. (#57)
+- The new text is translated into the same 15 languages as other recent additions (unreviewed by native speakers).
+
 ## [1.6.5] - 2026-12-03
 
 ### Changed

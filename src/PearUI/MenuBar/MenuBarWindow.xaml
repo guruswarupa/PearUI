@@ -96,9 +96,12 @@
                 </Viewbox>
             </Button>
             <Button x:Name="ClockButton" Style="{StaticResource BarButton}" Click="Clock_Click" Padding="0,0,6,0" Margin="0,3,1,3">
-                <TextBlock x:Name="ClockText" FontSize="13" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ClockText" FontSize="13" VerticalAlignment="Center" TextAlignment="Right"/>
             </Button>
         </StackPanel>
+
+        <!-- ============ Middle: the clock moves here while "Show the clock in the middle" is on and fits (PlaceClock) ============ -->
+        <Border x:Name="CenterHost" Grid.ColumnSpan="2" HorizontalAlignment="Center"/>
 
         <!-- hairline at the bottom edge -->
         <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource Brush.Separator}"

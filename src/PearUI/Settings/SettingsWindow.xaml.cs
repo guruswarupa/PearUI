@@ -127,6 +127,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         ClockShowDate.IsChecked = S.ClockShowDate;
         ClockShowSeconds.IsChecked = S.ClockShowSeconds;
         Clock24Hour.IsChecked = S.Clock24Hour;
+        ClockCentered.IsChecked = S.ClockCentered;
         ShowBatteryPercent.IsChecked = S.ShowBatteryPercent;
         ClipboardHistoryBox.IsChecked = S.ClipboardHistory;
         ClipboardImagesBox.IsChecked = S.ClipboardImages;
@@ -213,6 +214,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(ClockShowDate, v => S.ClockShowDate = v);
         Bool(ClockShowSeconds, v => S.ClockShowSeconds = v);
         Bool(Clock24Hour, v => S.Clock24Hour = v);
+        Bool(ClockCentered, v => S.ClockCentered = v);
         Bool(ShowBatteryPercent, v => S.ShowBatteryPercent = v);
         Bool(ClipboardHistoryBox, v => S.ClipboardHistory = v);
         Bool(ClipboardImagesBox, v => S.ClipboardImages = v);
