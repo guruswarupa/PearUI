@@ -66,6 +66,9 @@ public partial class DockWindow : OverlayWindow
     // Windows rounds the blur by a fixed 8 DIP and cannot clip it to another shape, so the blur only fits the default plate. Any radius
     // the user picks gets the same look at every value: the clean tinted plate, drawn by PearUI, without the blur.
     private static bool BlurFitsRadius => ConfiguredRadius < 0;
+    private readonly ImageBrush _wallBrush = new();   // the blurred wallpaper behind the plate, when a corner radius is chosen
+    private readonly Border _wallTint = new();
+    private bool WallpaperPlate => _backdrop == null && Backdrop.BlurAvailable;
     private readonly DockBackdropWindow _backdrop = Backdrop.BlurAvailable && BlurFitsRadius ? new DockBackdropWindow() : null;
     private readonly Dictionary<string, ItemView> _views = new();
     private List<Item> _items = new();
@@ -131,9 +134,14 @@ public partial class DockWindow : OverlayWindow
         ThemeManager.ThemeChanged += OnThemeChanged;
         if (_backdrop == null && Backdrop.BlurAvailable)
         {
-            // A chosen corner radius: no blur window behind the plate, so the plate is the glass itself (see ThemeManager).
+            // A chosen corner radius: no blur window behind the plate (Windows cannot shape it), so the plate shows the blurred wallpaper
+            // under a tint instead (see WallpaperBlur). Until that picture is ready the plate is plain glass (see ThemeManager).
             Plate.SetResourceReference(Border.BackgroundProperty, "Brush.DockPlateGlass");
             Plate.BorderThickness = new Thickness(1);
+            _wallBrush.Stretch = Stretch.Fill;
+            _wallBrush.ViewboxUnits = BrushMappingMode.RelativeToBoundingBox;
+            Plate.Child = _wallTint;
+            ApplyWallTint();
         }
     }
 
@@ -185,8 +193,25 @@ public partial class DockWindow : OverlayWindow
         _backdrop?.Close();
     }
 
+    /// <summary>The tint Finder's sidebar has over its blur, so the Dock reads like it.</summary>
+    private void ApplyWallTint() => _wallTint.Background = new SolidColorBrush(ThemeManager.IsDark
+        ? Color.FromArgb(0x5A, 0x1C, 0x1C, 0x20) : Color.FromArgb(0x8A, 0xF7, 0xF7, 0xF9));
+
+    /// <summary>Shows the part of the blurred wallpaper that is behind the plate (monitor pixels, so it follows the plate as it slides and grows).</summary>
+    private void UpdateWallpaperPlate(double x0, double plateTop, double radius)
+    {
+        var image = WallpaperBlur.ForMonitor(_screen.Bounds.Width, _screen.Bounds.Height);
+        if (image == null) return;   // keeps the plain glass
+        if (!ReferenceEquals(_wallBrush.ImageSource, image)) { _wallBrush.ImageSource = image; Plate.Background = _wallBrush; }
+        double mw = _screen.Bounds.Width, mh = _screen.Bounds.Height;
+        double left = x0 * _scale, top = (_winTopPx - _screen.Bounds.Top) + (plateTop + HideOffset.Y) * _scale;
+        _wallBrush.Viewbox = new Rect(left / mw, top / mh, Plate.Width * _scale / mw, PlateHeight * _scale / mh);
+        _wallTint.CornerRadius = new CornerRadius(Math.Max(0, radius - 1));
+    }
+
     private void OnThemeChanged() => Dispatcher.BeginInvoke(() =>
     {
+        if (WallpaperPlate) ApplyWallTint();
         foreach (var v in _views.Values)
         {
             v.Dot?.SetResourceReference(Shape.FillProperty, "Brush.DockIndicator");
@@ -540,6 +565,7 @@ public partial class DockWindow : OverlayWindow
             ? (_backdrop != null ? DockBackdropWindow.PlateRadius : Math.Min(18, PlateHeight * 0.3))
             : Math.Min(ConfiguredRadius, PlateHeight / 2);   // never more than a capsule
         Plate.CornerRadius = new CornerRadius(radius);
+        if (WallpaperPlate) UpdateWallpaperPlate(x0, plateTop, radius);
 
         double zoneTop = plateBottom - (mag + Pad * 2 + DotSpace) - 8;
         Canvas.SetLeft(HoverZone, x0 - 24);
