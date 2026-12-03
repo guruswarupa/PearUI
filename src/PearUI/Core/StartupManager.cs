@@ -53,6 +53,7 @@ public static class StartupManager
     /// </summary>
     public static void Apply(bool enabled)
     {
+        if (PackageIdentity.IsPackaged) { ApplyPackaged(enabled); return; }
         // Clean up the Run-key entries used by earlier versions.
         try
         {
@@ -79,6 +80,22 @@ public static class StartupManager
             return;
         }
         CreateStartupShortcut();
+    }
+
+    /// <summary>The start-up task declared in the package manifest (PearUIStartup). Packaged apps cannot create their own entries.</summary>
+    private static void ApplyPackaged(bool enabled)
+    {
+        // The WinRT calls are asynchronous: run them off the UI thread and wait here.
+        System.Threading.Tasks.Task.Run(async () =>
+        {
+            try
+            {
+                var task = await Windows.ApplicationModel.StartupTask.GetAsync("PearUIStartup");
+                if (enabled) await task.RequestEnableAsync();   // the user can still turn it off in Settings > Apps > Startup
+                else task.Disable();
+            }
+            catch { }
+        }).Wait(10000);
     }
 
     private static string XmlEscape(string s) => System.Security.SecurityElement.Escape(s);

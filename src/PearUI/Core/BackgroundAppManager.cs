@@ -9,7 +9,7 @@ namespace PearUI.Core;
 /// A program running in the background (closed to the tray, or a tray-only helper): no window on screen.
 /// <see cref="Target"/> is how to open it again; it is null for programs that are not in the Start menu list.
 /// </summary>
-public sealed record BackgroundApp(string Name, string Target, string IconSource, string ExePath, string Family);
+public sealed record BackgroundApp(string Name, string Target, string IconSource, string ExePath, string Family, bool IsApp = false);
 
 /// <summary>Finds programs that are running without a window, and stops them when the user asks.</summary>
 public static class BackgroundAppManager
@@ -33,6 +33,29 @@ public static class BackgroundAppManager
     {
         var result = FindInstalled(snap, running);
         try { result.AddRange(FindOther(result, running)); } catch { }
+        // An "app" (as opposed to a background service): it has a Start menu entry, or a tray icon of its own (Electron apps such as
+        // Discord, which start through an updater and have no entry that points at the program itself), or it lives in the folder of
+        // an app that has a Start menu entry (Discord's app-1.2.3 folder next to its updater).
+        try
+        {
+            var hosts = TrayActivator.HostPrograms();
+            string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
+            var startDirs = AppCatalog.Instance.Apps
+                .Select(a => a.ExePath ?? AppCatalog.ResolveAppsFolderPath(a.Aumid))
+                .Where(p => p != null).Select(Path.GetDirectoryName)
+                .Where(d => !string.IsNullOrEmpty(d) && d.Length > 12 && !(d + "\\").StartsWith(windows, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            for (int i = 0; i < result.Count; i++)
+            {
+                var a = result[i];
+                string exe = a.ExePath;
+                bool isApp = a.Target != null
+                    || (exe != null && (hosts.Any(h => TrayActivator.SameProgram(h, exe))
+                                        || startDirs.Any(d => exe.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase))));
+                if (isApp) result[i] = a with { IsApp = true };
+            }
+        }
+        catch { }
         return result;
     }
 
@@ -145,7 +168,17 @@ public static class BackgroundAppManager
         try
         {
             // An app that closed to the tray (its icon cannot be clicked with the taskbar hidden): send the click, never start it twice.
-            if (TrayActivator.TryRestore(app.ExePath)) return;
+            // (If no window shows up in three seconds the program is started the old way.)
+            if (TrayActivator.RestoreOrFallback(app.ExePath, () => OpenByStarting(app))) return;
+            OpenByStarting(app);
+        }
+        catch { }
+    }
+
+    private static void OpenByStarting(BackgroundApp app)
+    {
+        try
+        {
             if (app.Target != null) { Launch.Open(app.Target); return; }
             string exe = app.ExePath;
             if (exe == null) return;

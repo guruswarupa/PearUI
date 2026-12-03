@@ -127,6 +127,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         ClockShowDate.IsChecked = S.ClockShowDate;
         ClockShowSeconds.IsChecked = S.ClockShowSeconds;
         Clock24Hour.IsChecked = S.Clock24Hour;
+        ClockCentered.IsChecked = S.ClockCentered;
         ShowBatteryPercent.IsChecked = S.ShowBatteryPercent;
         ClipboardHistoryBox.IsChecked = S.ClipboardHistory;
         ClipboardImagesBox.IsChecked = S.ClipboardImages;
@@ -134,6 +135,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         CustomNotifications.IsChecked = S.CustomNotifications;
         NotificationSonoma.IsChecked = !string.Equals(S.NotificationStyle, "BigSur", StringComparison.OrdinalIgnoreCase);
         MenuBarShowDisks.IsChecked = S.MenuBarShowDisks;
+        MenuBarShowInputSource.IsChecked = S.MenuBarShowInputSource;
         MenuBarShowBrightness.IsChecked = S.MenuBarShowBrightness;
         MenuBarShowPrivacy.IsChecked = S.MenuBarShowPrivacy;
         MacIconsEnabledBox.IsChecked = S.MacIconsEnabled;
@@ -157,6 +159,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
 
 
         StageManagerEnabled.IsChecked = PearUI.StageManager.StageManager.Instance.Enabled;
+        StageStripOnlyAtEdge.IsChecked = S.StageStripOnlyAtEdge;
         DockShowAllApps.IsChecked = S.DockShowAllApps;
         ShelfEnabledBox.IsChecked = S.ShelfEnabled;
         ShelfEdgeTabBox.IsChecked = S.ShelfEdgeTab;
@@ -215,6 +218,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(ClockShowDate, v => S.ClockShowDate = v);
         Bool(ClockShowSeconds, v => S.ClockShowSeconds = v);
         Bool(Clock24Hour, v => S.Clock24Hour = v);
+        Bool(ClockCentered, v => S.ClockCentered = v);
         Bool(ShowBatteryPercent, v => S.ShowBatteryPercent = v);
         Bool(ClipboardHistoryBox, v => S.ClipboardHistory = v);
         Bool(ClipboardImagesBox, v => S.ClipboardImages = v);
@@ -222,6 +226,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(CustomNotifications, v => S.CustomNotifications = v);
         Bool(NotificationSonoma, v => S.NotificationStyle = v ? "Sonoma" : "BigSur");
         Bool(MenuBarShowDisks, v => S.MenuBarShowDisks = v);
+        Bool(MenuBarShowInputSource, v => S.MenuBarShowInputSource = v);
         Bool(MenuBarShowBrightness, v => S.MenuBarShowBrightness = v);
         Bool(MenuBarShowPrivacy, v => S.MenuBarShowPrivacy = v);
         IconStyleBox.SelectionChanged += async (_, _) =>
@@ -271,6 +276,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(ShelfEdgeTabBox, v => S.ShelfEdgeTab = v);
         Bool(WidgetsEnabledBox, v => S.WidgetsEnabled = v);
         WidgetsResetButton.Click += (_, _) => Widgets.WidgetHost.Instance.ResetPositions();
+        Bool(StageStripOnlyAtEdge, v => S.StageStripOnlyAtEdge = v);
         StageManagerEnabled.Click += (_, _) => PearUI.StageManager.StageManager.Instance.SetEnabled(StageManagerEnabled.IsChecked == true);
         AllAppsHotkeyBox.SelectionChanged += (_, _) =>
         {

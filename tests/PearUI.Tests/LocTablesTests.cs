@@ -54,6 +54,11 @@ public class LocTablesTests
         "A repeating event in this calendar never happens, so some events may be missing.",
         "This calendar took too long to read, so its events aren't shown.",
         "Events that repeat every minute or second aren't shown.",
+
+        // battery popup: battery saver row (BatteryPopup.SaverLabel, SaverHint)
+        "Battery saver", "Turn on or off in Windows Settings",
+        // settings: clock in the middle of the menu bar (SettingsWindow ClockCentered)
+        "Show the clock in the middle of the menu bar",
     };
 
     [Fact]

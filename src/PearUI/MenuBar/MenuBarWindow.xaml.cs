@@ -53,7 +53,7 @@ public partial class MenuBarWindow : OverlayWindow
         InitTitleBarDrag();
         LogoButton.MouseEnter += Title_MouseEnter;
         AppNameButton.MouseEnter += Title_MouseEnter;
-        SizeChanged += (_, _) => FitMedia();
+        SizeChanged += (_, _) => { FitMedia(); PlaceClock(SettingsStore.Current); };
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -266,6 +266,42 @@ public partial class MenuBarWindow : OverlayWindow
             : now.ToString(s.ClockShowSeconds ? "h:mm:ss tt" : "h:mm tt", CultureInfo.CurrentCulture);
         ClockText.Text = s.ClockShowDate ? now.ToString("ddd d MMM", CultureInfo.CurrentCulture) + "   " + time : time;
         ReserveClockWidth(s, now);
+        PlaceClock(s);
+    }
+
+    /// <summary>The clock's width in the middle of the bar (its text plus 6 DIPs of padding each side), used in both
+    /// places so the fit check gives the same answer before and after the clock moves.</summary>
+    private double CenteredClockWidth => ClockText.ActualWidth + 12;
+
+    /// <summary>
+    /// With ClockCentered on, the clock sits in the middle of the bar (as in elementary OS) while the status items leave
+    /// it room, and the app menus are clipped a gap before it. Otherwise, or while the items don't leave room, it stays
+    /// at the right end. Runs with every tick and on resize, and moves the clock only when its place changes.
+    /// </summary>
+    private void PlaceClock(AppSettings s)
+    {
+        bool inCenter = CenterHost.Child == ClockButton;
+        double clock = CenteredClockWidth;
+        double right = RightPanel.ActualWidth + RightPanel.Margin.Left + RightPanel.Margin.Right;
+        if (!inCenter) right -= ClockButton.ActualWidth + ClockButton.Margin.Left + ClockButton.Margin.Right;
+        bool center = s.ClockCentered && ClockText.ActualWidth > 0 && ClockPlacement.FitsCentered(ActualWidth, right, clock);
+
+        if (center != inCenter)
+        {
+            if (center) { RightPanel.Children.Remove(ClockButton); CenterHost.Child = ClockButton; }
+            else { CenterHost.Child = null; RightPanel.Children.Add(ClockButton); }
+            ClockButton.Padding = center ? new Thickness(6, 0, 6, 0) : new Thickness(0, 0, 6, 0);
+            ClockButton.Margin = center ? new Thickness(0, 3, 0, 3) : new Thickness(0, 3, 1, 3);
+            ClockText.TextAlignment = center ? TextAlignment.Center : TextAlignment.Right;
+        }
+
+        double limit = center ? ClockPlacement.LeftLimit(ActualWidth, clock, LeftPanel.Margin.Left) : double.PositiveInfinity;
+        if (LeftPanel.MaxWidth != limit)
+        {
+            LeftPanel.MaxWidth = limit;
+            // a capped panel left on Stretch would sit centred in its column
+            LeftPanel.HorizontalAlignment = center ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        }
     }
 
     /// <summary>
@@ -287,7 +323,6 @@ public partial class MenuBarWindow : OverlayWindow
         var ft = new FormattedText(template, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(ClockText.FontFamily, ClockText.FontStyle, ClockText.FontWeight, ClockText.FontStretch),
             ClockText.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        ClockText.TextAlignment = TextAlignment.Right;
         ClockText.MinWidth = Math.Ceiling(ft.WidthIncludingTrailingWhitespace) + 1;
     }
 
@@ -314,6 +349,9 @@ public partial class MenuBarWindow : OverlayWindow
         NotificationsButton.Visibility = s.MenuBarShowNotifications ? Visibility.Visible : Visibility.Collapsed;
         NotificationsGlyph.Text = SystemStatus.GetDoNotDisturb() ? "\uE7ED" : "\uEA8F";   // a bell, crossed out while Do Not Disturb is on
         DisksButton.Visibility = s.MenuBarShowDisks ? Visibility.Visible : Visibility.Collapsed;
+        InputButton.Visibility = s.MenuBarShowInputSource ? Visibility.Visible : Visibility.Collapsed;
+        if (s.MenuBarShowInputSource) { if (!_inputTimer.IsEnabled) { _inputTimer.Start(); RefreshInputSource(); } }
+        else _inputTimer.Stop();
         if (_brightnessSupported == null) _brightnessSupported = await Task.Run(() => SystemStatus.GetBrightness() != null);
         BrightnessButton.Visibility = s.MenuBarShowBrightness && _brightnessSupported == true ? Visibility.Visible : Visibility.Collapsed;
         UpdatePrivacy(s);
@@ -368,7 +406,15 @@ public partial class MenuBarWindow : OverlayWindow
             var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
             LeftPanel.Measure(inf);
             RightPanel.Measure(inf);
-            bool crowded = LeftPanel.DesiredSize.Width + RightPanel.DesiredSize.Width + 40 > ActualWidth;
+            bool crowded;
+            if (SettingsStore.Current.ClockCentered)
+            {
+                // the song's name gives way first, so the clock can stay in the middle
+                double right = RightPanel.DesiredSize.Width;
+                if (RightPanel.Children.Contains(ClockButton)) right -= ClockButton.DesiredSize.Width;
+                crowded = !ClockPlacement.FitsCentered(ActualWidth, right, CenteredClockWidth);
+            }
+            else crowded = LeftPanel.DesiredSize.Width + RightPanel.DesiredSize.Width + 40 > ActualWidth;
             MediaText.Visibility = crowded ? Visibility.Collapsed : Visibility.Visible;
             MediaGlyph.Margin = crowded ? new Thickness(0) : new Thickness(0, 0, 6, 0);
         }
@@ -440,6 +486,47 @@ public partial class MenuBarWindow : OverlayWindow
     private void Volume_Click(object sender, RoutedEventArgs e) => ToggleBarPopup(VolumeButton, () => new VolumePopup());
     private void Mic_Click(object sender, RoutedEventArgs e) => ToggleBarPopup(MicButton, () => new PrivacyPopup("microphone"));
     private void Camera_Click(object sender, RoutedEventArgs e) => ToggleBarPopup(CameraButton, () => new PrivacyPopup("webcam"));
+    // ---------- input method chip (中 / 英 / EN…) ----------
+    private readonly DispatcherTimer _inputTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private IntPtr _inputTarget;      // the window in front that is not PearUI's own (a click on the menu bar must not make the chip read PearUI)
+    private bool _inputCanSwitch;
+    private bool _inputBusy;
+    private bool _inputTimerHooked;
+
+    private void RefreshInputSource()
+    {
+        if (!_inputTimerHooked) { _inputTimerHooked = true; _inputTimer.Tick += (_, _) => RefreshInputSource(); }
+        if (InputButton.Visibility != Visibility.Visible || _inputBusy) return;
+        IntPtr fg = Win32.GetForegroundWindow();
+        if (fg != IntPtr.Zero)
+        {
+            Win32.GetWindowThreadProcessId(fg, out uint pid);
+            if (pid != (uint)Environment.ProcessId) _inputTarget = fg;
+        }
+        IntPtr target = _inputTarget;
+        _inputBusy = true;
+        // Asking another program's IME can wait a moment when that program is busy: not on the UI thread.
+        _ = Task.Run(() => InputSource.Read(target)).ContinueWith(t =>
+        {
+            _inputBusy = false;
+            if (t.Status != TaskStatus.RanToCompletion) return;
+            var state = t.Result;
+            InputText.Text = state.Text;
+            InputButton.ToolTip = (string.IsNullOrEmpty(state.Name) ? "Input method" : state.Name) + (state.CanSwitchMode ? Environment.NewLine + "Click to switch between native and letters" : Environment.NewLine + "Click for keyboard settings");
+            _inputCanSwitch = state.CanSwitchMode;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void Input_Click(object sender, RoutedEventArgs e)
+    {
+        if (_inputCanSwitch && _inputTarget != IntPtr.Zero)
+        {
+            IntPtr target = _inputTarget;
+            _ = Task.Run(() => InputSource.ToggleMode(target)).ContinueWith(_ => RefreshInputSource(), TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        else Launch.Settings("regionlanguage");
+    }
+
     private void Disks_Click(object sender, RoutedEventArgs e) => ToggleBarPopup(DisksButton, () => new DisksPopup());
     private void Brightness_Click(object sender, RoutedEventArgs e) => ToggleBarPopup(BrightnessButton, () => new BrightnessPopup());
     private void Notifications_Click(object sender, RoutedEventArgs e) => ToggleBarPopup(NotificationsButton, () => new NotificationsPopup());
@@ -473,7 +560,13 @@ public partial class MenuBarWindow : OverlayWindow
         _popup = popup;
         _popupOwner = owner;
         var pt = AnchorPoint(owner);
-        popup.ShowAt((int)pt.X - 2, (int)pt.Y + 4);
+        // A clock in the middle of the bar opens its calendar centred under it; anywhere else a popup starts at its button's left edge.
+        if (owner == ClockButton && CenterHost.Child == ClockButton && PresentationSource.FromVisual(owner) != null)
+        {
+            var middle = owner.PointToScreen(new Point(owner.ActualWidth / 2, 0));
+            popup.ShowAt((int)middle.X, (int)pt.Y + 4, centered: true);
+        }
+        else popup.ShowAt((int)pt.X - 2, (int)pt.Y + 4);
     }
 
     /// <summary>The background-apps arrow turns to point down while its popup is open, and back up when it closes.</summary>

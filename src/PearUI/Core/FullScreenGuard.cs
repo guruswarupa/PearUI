@@ -21,6 +21,11 @@ public static class FullScreenGuard
     {
         try
         {
+            // The desktop and the taskbar cover the whole display without a title bar too, but they are not a full-screen app. Counting the
+            // desktop as one hid the Stage Manager strip, banners and other surfaces whenever it was the window in front (after Win+D).
+            if (hwnd == Win32.GetShellWindow()) return false;
+            string cls = Win32.GetClass(hwnd);
+            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return false;
             long style = Win32.GetWindowLongPtr(hwnd, Win32.GWL_STYLE).ToInt64();
             // A title bar means an ordinary window, unless it belongs to a game: many run full screen with one.
             if ((style & 0x00C00000L) == 0x00C00000L && !GameDetector.IsGameProcess(hwnd)) return false;

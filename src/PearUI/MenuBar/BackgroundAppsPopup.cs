@@ -18,6 +18,10 @@ public sealed class BackgroundAppsPopup : BarPopup
 
     private readonly StackPanel _root = new();
     private readonly WrapPanel _grid = new() { Margin = new Thickness(10, 2, 10, 6) };
+    private readonly WrapPanel _trayGrid = new() { Margin = new Thickness(10, 2, 10, 6) };
+    private readonly TextBlock _trayLabel = new() { Text = "Apps", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(16, 6, 16, 2), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _otherLabel = new() { Text = "Background services", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(16, 6, 16, 2), Visibility = Visibility.Collapsed };
+    private readonly StackPanel _sections = new();
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 380 };
     private string _signature;
 
@@ -30,7 +34,13 @@ public sealed class BackgroundAppsPopup : BarPopup
         var hint = new TextBlock { Text = "Click to open. Right-click or ✕ to quit.", FontSize = 11.5, Margin = new Thickness(16, 0, 16, 6) };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "Brush.SecondaryText");
 
-        _scroll.Content = _grid;
+        _trayLabel.SetResourceReference(TextBlock.ForegroundProperty, "Brush.SecondaryText");
+        _otherLabel.SetResourceReference(TextBlock.ForegroundProperty, "Brush.SecondaryText");
+        _sections.Children.Add(_trayLabel);
+        _sections.Children.Add(_trayGrid);
+        _sections.Children.Add(_otherLabel);
+        _sections.Children.Add(_grid);
+        _scroll.Content = _sections;
         _root.Children.Add(title);
         _root.Children.Add(hint);
         _root.Children.Add(_scroll);
@@ -51,18 +61,29 @@ public sealed class BackgroundAppsPopup : BarPopup
     private void Render()
     {
         var apps = Ordered(BackgroundAppService.Instance.Apps);
-        string sig = string.Join("|", apps.Select(a => a.Target ?? a.ExePath));
+        // Apps you know (they have a Start menu entry: Discord, Telegram, Steam…) above; helpers and services (compilers, overlay
+        // renderers, the Windows Security icon…) below.
+        var tray = apps.Where(a => a.IsApp).ToList();
+        var others = apps.Where(a => !a.IsApp).ToList();
+        string sig = string.Join("|", tray.Select(a => a.Target ?? a.ExePath)) + "#" + string.Join("|", others.Select(a => a.Target ?? a.ExePath));
         if (sig == _signature) return;          // nothing changed: leave the tiles alone (no flicker)
         _signature = sig;
 
         _grid.Children.Clear();
+        _trayGrid.Children.Clear();
+        // Headings only when there are two groups to tell apart (a single group needs none).
+        bool both = tray.Count > 0 && others.Count > 0;
+        _trayLabel.Visibility = both ? Visibility.Visible : Visibility.Collapsed;
+        _trayGrid.Visibility = tray.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _otherLabel.Visibility = both ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var app in tray) _trayGrid.Children.Add(MakeTile(app));
         if (apps.Count == 0)
         {
             var none = new TextBlock { Text = "No apps are running in the background.", FontSize = 13, Margin = new Thickness(8, 12, 8, 16), Opacity = 0.6 };
             none.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
             _grid.Children.Add(none);
         }
-        foreach (var app in apps) _grid.Children.Add(MakeTile(app));
+        foreach (var app in others) _grid.Children.Add(MakeTile(app));
         Resize();
     }
 

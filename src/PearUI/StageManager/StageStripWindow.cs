@@ -74,7 +74,8 @@ public sealed class StageStripWindow : OverlayWindow
     {
         var wa = Screen.WorkingArea;
         double s = Win32.GetScaleForScreen(Screen);
-        PlacePx(Screen.Bounds.Left, wa.Top, (int)Math.Ceiling(StripWidth * s), wa.Height);
+        PlacePx(Screen.Bounds.Left, wa.Top, (int)Math.Ceiling(StripWidth * s), wa.Height, raise: false);
+        RaiseIfCovered();
     }
 
     private void OnStripChanged() => Dispatcher.BeginInvoke(() =>
@@ -141,7 +142,9 @@ public sealed class StageStripWindow : OverlayWindow
             else _awaySince = DateTime.MaxValue;
         }
 
-        SetShown(free || _revealedByEdge);
+        // Edge only (the default): the strip never shows by itself, not on the empty desktop and not when a menu such as the pear menu opens.
+        SetShown(_revealedByEdge || (!SettingsStore.Current.StageStripOnlyAtEdge && free));
+        if (_shown) StayBelowPopups();
     }
 
     private void SetShown(bool show)
@@ -152,9 +155,11 @@ public sealed class StageStripWindow : OverlayWindow
         {
             RefreshSnapshots();
             Rebuild();
-            // Above app windows while revealed over them.
+            // Above app windows while revealed over them, but only raised when one is really above it: raising it every time put it above
+            // the pear menu and other popups that open at the left edge.
             PlacePx(Screen.Bounds.Left, Screen.WorkingArea.Top,
-                (int)Math.Ceiling(StripWidth * Win32.GetScaleForScreen(Screen)), Screen.WorkingArea.Height);
+                (int)Math.Ceiling(StripWidth * Win32.GetScaleForScreen(Screen)), Screen.WorkingArea.Height, raise: false);
+            RaiseIfCovered();
         }
         _root.IsHitTestVisible = show;
         var ease = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn };

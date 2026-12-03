@@ -82,6 +82,7 @@ public sealed class BatteryPopup : BarPopup
         var sep = new Border { Height = 1, Margin = new Thickness(0, 8, 0, 4) };
         sep.SetResourceReference(Border.BackgroundProperty, "Brush.Separator");
         root.Children.Add(sep);
+        root.Children.Add(SaverRow());
         root.Children.Add(PopupParts.Row(new TextBlock { Text = "Battery Settings…", FontSize = 12.5 }, () => { CloseMenu(); Launch.Settings("batterysaver"); }));
         Content = root;
         _ = Load();
@@ -99,6 +100,44 @@ public sealed class BatteryPopup : BarPopup
         if (b.SecondsLeft < 0) return "—";
         int minutes = b.SecondsLeft / 60;
         return minutes >= 60 ? Loc.F("{0} h {1} min", minutes / 60, minutes % 60) : Loc.F("{0} min", Math.Max(1, minutes));
+    }
+
+    /// <summary>
+    /// Battery saver (Windows 11's Energy Saver). While its state can be read, the row is a switch that flips it in place
+    /// (Native/EnergySaver; Windows has no public API for this, see Core/EnergySaverState). When the state can't be
+    /// read, or a switch doesn't take, it opens Windows' own battery saver page instead of showing a switch that could lie.
+    /// https://learn.microsoft.com/windows/apps/develop/launch/launch-settings-app (ms-settings:batterysaver-settings)
+    /// </summary>
+    private UIElement SaverRow()
+    {
+        var state = EnergySaver.Read();
+        if (state == SaverState.Unknown) return SaverSettingsRow();
+
+        bool on = state == SaverState.On;
+        var switchHost = new Border { Child = PopupParts.Switch(on), VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = "Battery saver", FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+        return PopupParts.Row(PopupParts.Line(label, switchHost), () =>
+        {
+            if (EnergySaver.TrySet(!on))
+            {
+                on = !on;
+                switchHost.Child = PopupParts.Switch(on);
+            }
+            else { CloseMenu(); Launch.Settings("batterysaver-settings"); }   // Windows ignored it: let its own page do it
+        });
+    }
+
+    /// <summary>The fallback row: opens Windows' battery saver page.</summary>
+    private UIElement SaverSettingsRow()
+    {
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = "Battery saver", FontSize = 12.5 });
+        var hint = PopupParts.Small("Turn on or off in Windows Settings");
+        hint.FontSize = 11;
+        text.Children.Add(hint);
+        var chevron = PopupParts.Glyph(((char)0xE76C).ToString(), 11);   // ChevronRight
+        chevron.Opacity = 0.5;
+        return PopupParts.Row(PopupParts.Line(text, chevron), () => { CloseMenu(); Launch.Settings("batterysaver-settings"); });
     }
 
     private static TextBlock Value(string text) => new() { Text = text, FontSize = 12.5, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Right };

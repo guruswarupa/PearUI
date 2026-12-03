@@ -396,6 +396,9 @@ public sealed class WindowHookInjector : IDisposable
     // ---------- helpers
     private static string CopyForUse(string source)
     {
+        // A packaged app's writes to %LOCALAPPDATA% go to a private store that other apps cannot see, so a copy there could not be
+        // loaded into them. The package folder has a new path with every version, so the files never collide anyway.
+        if (PackageIdentity.IsPackaged) return source;
         byte[] bytes = File.ReadAllBytes(source);
         string id = Convert.ToHexString(SHA256.HashData(bytes))[..12].ToLowerInvariant();
         string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PearUI", "hook");

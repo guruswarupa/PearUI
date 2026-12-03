@@ -71,15 +71,15 @@ public static class ShelfWindow
     /// the edge tab: the window does not take the focus from the app the files come from, and it goes away again if nothing is dropped.
     /// Otherwise (keyboard, hot corner) it is activated and the list has the keyboard focus.
     /// </summary>
-    public static void Show(bool fromDrag = false)
+    public static void Show(bool fromDrag = false, bool hover = false)
     {
         EnsureLoaded();
         if (_panel != null)
         {
-            if (!fromDrag) _panel.ActivateAndFocus();
+            if (!fromDrag && !hover) _panel.ActivateAndFocus();
             return;
         }
-        var panel = new ShelfPanel(fromDrag);
+        var panel = new ShelfPanel(fromDrag, hover);
         _panel = panel;
         panel.Closed += (_, _) => { if (_panel == panel) _panel = null; };
         panel.ShowAtPointer();
@@ -203,6 +203,7 @@ public static class ShelfWindow
     {
         private readonly Border _bar = new() { Cursor = Cursors.Hand };
         private readonly DispatcherTimer _hover = new() { Interval = TimeSpan.FromMilliseconds(180) };
+        private readonly DispatcherTimer _rest = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
         public EdgeTab() : base(SurfaceKind.Popup, noActivate: true)
         {
@@ -231,7 +232,11 @@ public static class ShelfWindow
                 AddFiles(files);
             };
             MouseLeftButtonUp += (_, _) => Toggle();
-            Closed += (_, _) => _hover.Stop();
+            // Resting the pointer on the tab opens the Shelf (not while a mouse button is down: that is a drag, handled above).
+            _rest.Tick += (_, _) => { _rest.Stop(); if (!IsOpen && !AnyMouseButtonDown()) ShelfWindow.Show(hover: true); };
+            MouseEnter += (_, _) => { if (!IsOpen && !AnyMouseButtonDown()) _rest.Start(); };
+            MouseLeave += (_, _) => _rest.Stop();
+            Closed += (_, _) => { _hover.Stop(); _rest.Stop(); };
         }
 
         private void OnDrag(DragEventArgs e, bool entering)
@@ -275,15 +280,19 @@ public static class ShelfWindow
         private readonly Grid _root = new();
         private readonly DispatcherTimer _transientCheck = new() { Interval = TimeSpan.FromMilliseconds(250) };
         private readonly bool _fromDrag;
-        private bool _transient;      // opened by a passing drag: leaves again if the drag ends without a drop
+        private readonly bool _hover;   // opened by the pointer resting on the edge tab: leaves again when the pointer goes away
+        private DateTime _awaySince = DateTime.MaxValue;
+        private bool _transient;      // opened by a passing drag (or a hover): leaves again if nothing is done with it
         private bool _closing;
         private bool _draggingOut;
         private Point? _pressAt;
         private ListBoxItem _pressItem;
         private bool _deferSelect;
 
-        public ShelfPanel(bool fromDrag) : base(SurfaceKind.Popup, noActivate: false)
+        public ShelfPanel(bool fromDrag, bool hover = false) : base(SurfaceKind.Popup, noActivate: false)
         {
+            _hover = hover;
+            fromDrag |= hover;   // neither takes the focus from the app that is in front
             _fromDrag = fromDrag;
             _transient = fromDrag;
             ShowActivated = !fromDrag;
@@ -302,19 +311,27 @@ public static class ShelfWindow
             Grid.SetColumn(_count, 1);
             header.Children.Add(_count);
 
-            var clear = new Button { Content = Loc.T("Clear"), Style = (Style)FindResource("FlatButton"), Padding = new Thickness(10, 3, 10, 4), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var clear = new Button { Content = Loc.T("Clear"), Style = (Style)FindResource("FlatButton"), Padding = new Thickness(12, 0, 12, 0), FontSize = 12, Height = 28, VerticalAlignment = VerticalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
             clear.ToolTip = Loc.T("Remove everything from the Shelf. The files themselves are kept.");
             AutomationProperties.SetHelpText(clear, Loc.T("Remove everything from the Shelf. The files themselves are kept."));
             clear.Click += (_, _) => ClearAll();
             Grid.SetColumn(clear, 2);
             header.Children.Add(clear);
 
+            // A drawn chevron (points to the edge the Shelf slides back into) instead of a font glyph: the glyph was small and faint.
+            var chevron = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 1,1 L 6,6.5 L 1,12"),
+                StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                Width = 8, Height = 13, Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            chevron.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Brush.Text");
             var close = new Button
             {
-                Content = Glyph(0xE711), Style = (Style)FindResource("FlatButton"), FontSize = 11, Width = 28, Height = 28,
+                Content = chevron, Style = (Style)FindResource("FlatButton"), Width = 28, Height = 28,
                 Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Loc.T("Hide Shelf (Esc)"),
             };
-            close.SetResourceReference(Control.FontFamilyProperty, "Font.Icons");
             AutomationProperties.SetName(close, Loc.T("Hide Shelf"));
             close.Click += (_, _) => CloseShelf();
             Grid.SetColumn(close, 3);
@@ -405,6 +422,14 @@ public static class ShelfWindow
             {
                 // A drag that opened the Shelf has ended (no mouse button down) without dropping anything here: tidy away.
                 if (!_transient) { _transientCheck.Stop(); return; }
+                if (_hover)
+                {
+                    // Opened by hovering: stays while the pointer is on the panel or the tab, goes half a second after it leaves.
+                    if (PointerOnShelf()) _awaySince = DateTime.MaxValue;
+                    else if (_awaySince == DateTime.MaxValue) _awaySince = DateTime.Now;
+                    else if ((DateTime.Now - _awaySince).TotalMilliseconds > 500 && !AnyMouseButtonDown()) CloseShelf();
+                    return;
+                }
                 // Asked of the hardware: the drag belongs to another app's thread, so this thread's own key state is stale.
                 if (!AnyMouseButtonDown()) CloseShelf();
             };
@@ -458,6 +483,17 @@ public static class ShelfWindow
                 var spring = new Motion.Spring(v => slide.X = v);
                 Motion.OnNextFrame(() => spring.Start(28, 0, omega: 20, done: () => _root.RenderTransform = null));
             }
+        }
+
+        /// <summary>Is the pointer over the panel (with a little margin) or over the edge tab?</summary>
+        private bool PointerOnShelf()
+        {
+            Win32.GetCursorPos(out var pt);
+            double s = DpiScale;
+            int pad = (int)Math.Round(12 * s);
+            if (Win32.GetWindowRect(Handle, out var r) && pt.X >= r.Left - pad && pt.X <= r.Right + pad && pt.Y >= r.Top - pad && pt.Y <= r.Bottom + pad) return true;
+            return _tab != null && _tab.IsVisible && Win32.GetWindowRect(_tab.Handle, out var t)
+                && pt.X >= t.Left - pad && pt.X <= t.Right + pad && pt.Y >= t.Top - pad && pt.Y <= t.Bottom + pad;
         }
 
         public void ActivateAndFocus()
@@ -564,10 +600,21 @@ public static class ShelfWindow
             return item;
         }
 
+        private static readonly HashSet<string> PictureExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".jfif", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".heic", ".heif", ".avif", ".ico",
+            ".mp4", ".mov", ".mkv", ".avi", ".webm", ".wmv", ".m4v",
+        };
+
+        /// <summary>
+        /// Pictures and videos show a small preview; everything else shows its file icon. The preview of a document (a PDF) is a
+        /// page drawn on a grey tile with the file-type badge on it, which looks like a smudge at this size.
+        /// </summary>
         private static void LoadIcon(Image img, string path)
         {
             int px = ShellIcons.PixelsFor(32);
-            Task.Run(() => ShellIcons.GetThumbnail(path, px)).ContinueWith(t =>
+            bool preview = Directory.Exists(path) ? false : PictureExtensions.Contains(Path.GetExtension(path));
+            Task.Run(() => preview ? ShellIcons.GetThumbnail(path, px) : (ShellIcons.Get(path, px) ?? ShellIcons.GetThumbnail(path, px))).ContinueWith(t =>
             {
                 if (t.Status == TaskStatus.RanToCompletion && t.Result != null) img.Source = t.Result;
             }, TaskScheduler.FromCurrentSynchronizationContext());

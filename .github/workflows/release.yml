@@ -48,6 +48,29 @@ jobs:
           name: PearUI-Setup
           path: dist/PearUI-Setup-*.exe
 
+      # The Microsoft Store package. It stays unsigned: upload it to Partner Center, which signs it. A tagged build also attaches it to the
+      # release next to the installer, so the file for the Store is one download away. Set the three repository variables from Partner
+      # Center → Product identity (Settings → Secrets and variables → Actions → Variables): MSIX_IDENTITY_NAME, MSIX_PUBLISHER,
+      # MSIX_PUBLISHER_DISPLAY_NAME.
+      - name: Build Microsoft Store package (MSIX)
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $a = @{ Version = '${{ steps.ver.outputs.version }}'; SkipNative = $true }   # the installer step has just built the hook
+          if ($env:MSIX_IDENTITY_NAME)         { $a.IdentityName = $env:MSIX_IDENTITY_NAME }
+          if ($env:MSIX_PUBLISHER)             { $a.Publisher = $env:MSIX_PUBLISHER }
+          if ($env:MSIX_PUBLISHER_DISPLAY_NAME) { $a.PublisherDisplayName = $env:MSIX_PUBLISHER_DISPLAY_NAME }
+          if (-not $env:MSIX_IDENTITY_NAME -or -not $env:MSIX_PUBLISHER) { Write-Warning 'MSIX_IDENTITY_NAME / MSIX_PUBLISHER are not set: this package has placeholder identity and the Store will reject it.' }
+          ./packaging/build-msix.ps1 @a
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PearUI-Store-MSIX
+          path: dist/PearUI-*.msix
+
       - name: Write the release notes from CHANGELOG.md
         if: github.ref_type == 'tag'
         shell: pwsh
@@ -66,11 +89,14 @@ jobs:
           # Tagged before the changelog heading was renamed? Use what is under [Unreleased].
           if (-not $text) { $text = Read-Section 'Unreleased' }
           if (-not $text) { $text = "See CHANGELOG.md for what changed in $v." }
+          $text += "`n`n---`n**Downloads:** `PearUI-Setup-$v.exe` is the installer. `PearUI-$v.0.msix` is the package for the Microsoft Store; it is unsigned (Microsoft signs it when the Store certifies it), so it does not install by double-click."
           Set-Content -Path release-notes.md -Value $text -Encoding utf8
 
       - name: Publish GitHub release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/PearUI-Setup-*.exe
+          files: |
+            dist/PearUI-Setup-*.exe
+            dist/PearUI-*.msix
           body_path: release-notes.md

@@ -85,6 +85,29 @@ public class OverlayWindow : Window
 
     public IntPtr Handle => new WindowInteropHelper(this).Handle;
 
+    /// <summary>Every popup-style window (pear menu, Control Center, search…) that exists right now, so a surface that must stay below popups can find them.</summary>
+    public static readonly List<OverlayWindow> LivePopups = new();
+
+    /// <summary>
+    /// Puts this window directly under every visible popup of PearUI that overlaps it, so a popup that opens over it is never covered by it
+    /// (the Stage Manager strip's thumbnails are drawn over the pear menu otherwise). The window stays above everything else.
+    /// </summary>
+    public void StayBelowPopups()
+    {
+        IntPtr me = Handle;
+        if (me == IntPtr.Zero || !IsVisible) return;
+        if (!Win32.GetWindowRect(me, out var mine)) return;
+        foreach (var p in LivePopups.ToList())
+        {
+            if (p == this || !p.IsVisible) continue;
+            IntPtr ph = p.Handle;
+            if (ph == IntPtr.Zero || !Win32.GetWindowRect(ph, out var r)) continue;
+            if (r.Right <= mine.Left || r.Left >= mine.Right || r.Bottom <= mine.Top || r.Top >= mine.Bottom) continue;   // does not overlap
+            if (Win32.GetWindow(me, 3 /* GW_HWNDPREV */) == ph) continue;   // already directly below this popup
+            Win32.SetWindowPos(me, ph, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
+        }
+    }
+
     /// <summary>
     /// Wraps the content in the themed surface. Runs once in OnSourceInitialized (just before the first
     /// show) — doing it from OnInitialized can re-enter a Content assignment that is still in progress.
@@ -122,6 +145,7 @@ public class OverlayWindow : Window
         if (NoActivate) flags |= Win32.WS_EX_NOACTIVATE;
         Win32.AddExStyle(Handle, flags);
         HwndSource.FromHwnd(Handle)?.AddHook(WndProc);
+        if (Kind == SurfaceKind.Popup) { LivePopups.Add(this); Closed += (_, _) => LivePopups.Remove(this); }
 
         if (IsGlass)
         {
@@ -165,10 +189,42 @@ public class OverlayWindow : Window
         return IntPtr.Zero;
     }
 
-    /// <summary>Moves/resizes the window in device pixels.</summary>
-    public void PlacePx(int x, int y, int w, int h, bool topmost = true)
+    /// <summary>
+    /// Moves/resizes the window in device pixels. By default the window is also put on top of the other topmost windows; pass
+    /// <paramref name="raise"/> false to leave its place in the stacking order alone (a surface that is placed often, such as the Stage Manager
+    /// strip, must not jump above a menu or popup that opened after it).
+    /// </summary>
+    public void PlacePx(int x, int y, int w, int h, bool topmost = true, bool raise = true)
     {
+        if (!raise) { Win32.SetWindowPos(Handle, IntPtr.Zero, x, y, w, h, Win32.SWP_NOACTIVATE | Win32.SWP_NOZORDER); return; }
         Win32.SetWindowPos(Handle, topmost ? Win32.HWND_TOPMOST : Win32.HWND_NOTOPMOST, x, y, w, h, Win32.SWP_NOACTIVATE);
+    }
+
+    /// <summary>
+    /// A topmost window can still end up under a normal window (a maximised browser) in the stacking order, and then it is hidden behind it.
+    /// Puts the window back on top, but only when a visible window that is not topmost really is above it: surfaces that are already in
+    /// the right place are left alone, so popups and menus that opened after them stay above them. Returns true when it raised.
+    /// </summary>
+    public bool RaiseIfCovered()
+    {
+        IntPtr h = Handle;
+        if (h == IntPtr.Zero || !IsVisible) return false;
+        // Walk up the whole stacking order from this window and remember the highest visible normal (non-topmost) window. Topmost windows
+        // can be mixed in below it, so the walk must not stop at the first one. The window is then put directly above that normal window:
+        // above every normal window, but still below the menus and popups of PearUI that sit higher.
+        IntPtr highestNormal = IntPtr.Zero;
+        int n = 0;
+        for (IntPtr w = Win32.GetWindow(h, 3 /* GW_HWNDPREV: the window above */); w != IntPtr.Zero && n < 600; w = Win32.GetWindow(w, 3), n++)
+            if (Win32.IsWindowVisible(w) && (Win32.GetWindowLongPtr(w, Win32.GWL_EXSTYLE).ToInt64() & Win32.WS_EX_TOPMOST) == 0) highestNormal = w;
+        if (highestNormal == IntPtr.Zero) return false;   // nothing normal above it: it is where it should be
+        // The nearest topmost window above that normal window; this window goes directly under it (placing it under a normal window
+        // would make it a normal window too).
+        IntPtr above = Win32.GetWindow(highestNormal, 3);
+        for (int k = 0; above != IntPtr.Zero && k < 600 && (Win32.GetWindowLongPtr(above, Win32.GWL_EXSTYLE).ToInt64() & Win32.WS_EX_TOPMOST) == 0; k++)
+            above = Win32.GetWindow(above, 3);
+        Win32.SetWindowPos(h, above != IntPtr.Zero ? above : Win32.HWND_TOPMOST, 0, 0, 0, 0,
+            Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
+        return true;
     }
 
     public double DpiScale => Win32.GetScaleForWindow(Handle);

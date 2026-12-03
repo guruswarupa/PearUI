@@ -729,7 +729,7 @@ public partial class DockWindow : OverlayWindow
             return;
         }
 
-        if (_concealed && atEdge) SetConcealed(false);
+        if (_concealed && atEdge) { KeepOnTop(); SetConcealed(false); }
         else if (!_concealed && !_mouseInside && !_menuOpen && _preview == null &&
                  (DateTime.Now - _lastInside).TotalMilliseconds > 700 && (p.Y < plateTopPx || !onScreen))
             SetConcealed(true);
@@ -782,9 +782,23 @@ public partial class DockWindow : OverlayWindow
         }
     }
 
+    /// <summary>
+    /// The Dock is a topmost window, but a normal window (a maximised browser, say) can still end up above it, and then the Dock slides up
+    /// behind that window and never shows. Putting it on top again is what a switch of virtual desktop does by accident. Only done when a
+    /// visible window that is not topmost really is above the Dock, so it never reshuffles the other topmost surfaces of PearUI.
+    /// </summary>
+    private void KeepOnTop()
+    {
+        if (!IsVisible || _fullScreenHidden) return;
+        // The blur window first, then the Dock: each goes just above the normal windows and no higher (see OverlayWindow.RaiseIfCovered).
+        _backdrop?.RaiseIfCovered();
+        RaiseIfCovered();
+    }
+
     private void SlowTick()
     {
         CheckFullScreen();
+        KeepOnTop();
 
         // Recycle Bin: switch between empty/full icons.
         var info = new Win32.SHQUERYRBINFO { cbSize = Marshal.SizeOf<Win32.SHQUERYRBINFO>() };
@@ -848,7 +862,7 @@ public partial class DockWindow : OverlayWindow
         if (target == null) return;
         // An app that closed to the tray is still running with no window to show: click its tray icon instead of starting it again.
         string exe = it.Pin?.ExePath ?? AppCatalog.ResolveAppsFolderPath(target);
-        if (exe != null && TrayActivator.TryRestore(exe)) { Bounce(it); return; }
+        if (exe != null && TrayActivator.RestoreOrFallback(exe, () => Launch.Open(target))) { Bounce(it); return; }
         Launch.Open(target);
         Bounce(it);
     }

@@ -480,6 +480,7 @@ public partial class App : Application
     /// <summary>Starts the background checks: shortly after start-up, then a few times a day.</summary>
     private void StartUpdateChecks()
     {
+        if (PackageIdentity.IsPackaged) return;   // the Microsoft Store updates this copy
         Updater.CleanUp();
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         _updateTimer.Tick += async (_, _) =>
@@ -497,6 +498,8 @@ public partial class App : Application
     /// </summary>
     public async Task<string> CheckForUpdates(bool manual)
     {
+        if (PackageIdentity.IsPackaged)
+            return manual ? Loc.F("PearUI ({0}) is updated by the Microsoft Store.", Updater.Current.ToString(3)) : "";
         var s = SettingsStore.Current;
         if (!manual && !s.AutoCheckUpdates) return "";
         try

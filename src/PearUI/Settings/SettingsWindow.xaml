@@ -237,6 +237,7 @@
                             <CheckBox x:Name="StageManagerEnabled" Content="Stage Manager"/>
                             <TextBlock Style="{StaticResource Hint}"
                                        Text="Keeps the app you're using in the center. Other recent apps are tucked into a strip of live thumbnails on the left; click one to switch. Primary display only."/>
+                            <CheckBox x:Name="StageStripOnlyAtEdge" Content="Show the strip only when the pointer is at the left edge" Margin="22,4,0,0"/>
                         </StackPanel>
                     </Border>
 
@@ -383,6 +384,8 @@
                             <CheckBox x:Name="ClockShowSeconds" Content="Show seconds"/>
                             <Separator/>
                             <CheckBox x:Name="Clock24Hour" Content="Use a 24 hour clock"/>
+                            <Separator/>
+                            <CheckBox x:Name="ClockCentered" Content="Show the clock in the middle of the menu bar"/>
                         </StackPanel>
                     </Border>
                     <TextBlock Text="STATUS ITEMS" Style="{StaticResource GroupLabel}"/>
@@ -399,6 +402,8 @@
                             <CheckBox x:Name="MenuBarShowNotifications" Content="Notifications (a bell with the list and Do Not Disturb)"/>
                             <CheckBox x:Name="CustomNotifications" Content="Show notifications in PearUI instead of Windows' pop-ups" Margin="22,4,0,0"/>
                             <CheckBox x:Name="NotificationSonoma" Content="Modern banner style (like current macOS: rounder, translucent, no time)" Margin="22,4,0,0"/>
+                            <Separator/>
+                            <CheckBox x:Name="MenuBarShowInputSource" Content="Input method (中 / 英 / EN: the language and mode of the keyboard in use)"/>
                             <Separator/>
                             <CheckBox x:Name="MenuBarShowDisks" Content="Disks (how full each drive is)"/>
                             <Separator/>

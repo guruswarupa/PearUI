@@ -48,7 +48,67 @@ public static class TrayActivator
         catch { return false; }
     }
 
-    private static bool SameProgram(string running, string wanted)
+    /// <summary>The program files of every running app that has a tray icon host window (Electron apps).</summary>
+    public static HashSet<string> HostPrograms()
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var host in FindHosts())
+            {
+                Win32.GetWindowThreadProcessId(host, out uint pid);
+                string path = Win32.GetProcessPath(pid);
+                if (path != null) set.Add(path);
+            }
+        }
+        catch { }
+        return set;
+    }
+
+    /// <summary>Does the program have a window on the screen that you could see (not parked off-screen, not a tiny helper)?</summary>
+    public static bool HasVisibleWindow(string exePath)
+    {
+        bool found = false;
+        try
+        {
+            Win32.EnumWindows((hwnd, _) =>
+            {
+                if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd)) return true;
+                if (!Win32.GetWindowRect(hwnd, out var r) || r.Right - r.Left < 200 || r.Bottom - r.Top < 120) return true;
+                var screen = System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top));
+                if (!screen.Bounds.IntersectsWith(new System.Drawing.Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top))) return true;
+                Win32.GetWindowThreadProcessId(hwnd, out uint pid);
+                string path = Win32.GetProcessPath(pid);
+                if (path != null && SameProgram(path, exePath)) { found = true; return false; }
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch { }
+        return found;
+    }
+
+    /// <summary>
+    /// Sends the tray click (see <see cref="TryRestore"/>) and, when no window of the program shows up within three seconds, runs
+    /// <paramref name="fallback"/> (starting the program, as before). Returns false, with nothing sent, when the program has no tray host:
+    /// the caller then starts it itself.
+    /// </summary>
+    public static bool RestoreOrFallback(string exePath, Action fallback)
+    {
+        if (!TryRestore(exePath)) return false;
+        var ui = System.Windows.Application.Current?.Dispatcher;
+        _ = Task.Run(async () =>
+        {
+            for (int i = 0; i < 12; i++)   // look every quarter of a second
+            {
+                await Task.Delay(250);
+                if (HasVisibleWindow(exePath)) return;
+            }
+            if (ui != null && fallback != null) ui.BeginInvoke(fallback);
+        });
+        return true;
+    }
+
+    internal static bool SameProgram(string running, string wanted)
     {
         if (running.Equals(wanted, StringComparison.OrdinalIgnoreCase)) return true;
         // An app's Start menu entry often points at its updater or launcher (Update.exe, Discord.exe) while the program that runs is
