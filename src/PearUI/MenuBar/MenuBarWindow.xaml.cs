@@ -349,6 +349,7 @@ public partial class MenuBarWindow : OverlayWindow
     {
         var s = SettingsStore.Current;
         ClipboardButton.Visibility = s.ClipboardHistory ? Visibility.Visible : Visibility.Collapsed;
+        UpdateExternalItems();
 
         // More items: notifications, disks, brightness, and the microphone and camera while they are in use.
         NotificationsButton.Visibility = s.MenuBarShowNotifications ? Visibility.Visible : Visibility.Collapsed;

@@ -2,6 +2,15 @@
 
 All notable changes to PearUI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **Status items from other programs** (#73). Settings → Menu Bar → "Show status items from other programs" (off by default). A program writes a small JSON file to `%LOCALAPPDATA%\PearUI\widgets` and its text appears in the menu bar, like SwiftBar or Waybar: `{ "id": "metor", "text": "¥41.41", "tooltip": "AI Quota Monitor", "status": "ok", "onClickCommand": "metor://toggle" }`. `status` is `ok`, `warn` or `error`. The folder is re-read every few seconds. Clicking opens `onClickCommand`, which must be a URI (`app://…` or `https://…`); program paths, command lines and `file:` links are refused because any program can write to that folder. Items can be moved, dragged and hidden like the built-in ones. Up to 20 files, 16 KB each, text cut at 40 characters. The setting has an **Open folder** button, a **Create example script** button (a PowerShell script that shows the CPU load), and a `sample.json` template that is placed in the folder (it stays hidden until its text is filled in).
+
+
+### Fixed
+- The Settings window no longer opens taller than the screen, which left its title bar out of reach on small or high-DPI displays (#66).
+
 ## [1.6.7] - 2026-12-04
 
 ### Added

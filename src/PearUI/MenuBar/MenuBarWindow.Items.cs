@@ -46,17 +46,18 @@ public partial class MenuBarWindow
         _overflowButton = new Button { Style = (Style)FindResource("BarButton"), Content = icon, Visibility = Visibility.Collapsed, ToolTip = "Hidden items" };
         _overflowButton.Click += (_, _) => ToggleBarPopup(_overflowButton, () => new HiddenItemsPopup(HiddenNow(), Show));
 
-        foreach (var item in _statusItems)
-        {
-            var it = item;
-            it.Button.PreviewMouseLeftButtonDown += (_, e) => { _dragCandidate = it; _dragStart = e.GetPosition(RightPanel); _dragMoved = false; };
-            it.Button.PreviewMouseMove += (_, e) => DragMove(it, e);
-            it.Button.PreviewMouseLeftButtonUp += (_, e) => DragEnd(it, e);
-            it.Button.LostMouseCapture += (_, _) => { if (_dragMoved && _dragCandidate == it) DragEnd(it, null); };
-            it.Button.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; OpenMenu(it.Button, ItemMenu(it)); };
-        }
+        foreach (var item in _statusItems) WireStatusItem(item);
         ItemsChanged += ApplyItemLayout;
         ApplyItemLayout();
+    }
+
+    private void WireStatusItem(StatusItem it)
+    {
+        it.Button.PreviewMouseLeftButtonDown += (_, e) => { _dragCandidate = it; _dragStart = e.GetPosition(RightPanel); _dragMoved = false; };
+        it.Button.PreviewMouseMove += (_, e) => DragMove(it, e);
+        it.Button.PreviewMouseLeftButtonUp += (_, e) => DragEnd(it, e);
+        it.Button.LostMouseCapture += (_, _) => { if (_dragMoved && _dragCandidate == it) DragEnd(it, null); };
+        it.Button.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; OpenMenu(it.Button, ItemMenu(it)); };
     }
 
     private List<GlassMenu.Entry> ItemMenu(StatusItem item) => Menu(

@@ -136,6 +136,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Clock24Hour.IsChecked = S.Clock24Hour;
         ClockCentered.IsChecked = S.ClockCentered;
         ShowBatteryPercent.IsChecked = S.ShowBatteryPercent;
+        ExternalStatusItemsBox.IsChecked = S.ExternalStatusItems;
         ClipboardHistoryBox.IsChecked = S.ClipboardHistory;
         ClipboardImagesBox.IsChecked = S.ClipboardImages;
         MenuBarShowNotifications.IsChecked = S.MenuBarShowNotifications;
@@ -227,6 +228,10 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(Clock24Hour, v => S.Clock24Hour = v);
         Bool(ClockCentered, v => S.ClockCentered = v);
         Bool(ShowBatteryPercent, v => S.ShowBatteryPercent = v);
+        ExternalStatusItemsBox.Click += (_, _) => { if (ExternalStatusItemsBox.IsChecked == true) MenuBar.MenuBarWindow.EnsureSampleFile(); };
+        ExternalOpenFolderButton.Click += (_, _) => MenuBar.MenuBarWindow.OpenExternalItemsFolder();
+        ExternalExampleButton.Click += (_, _) => MenuBar.MenuBarWindow.OpenExternalItemsFolder(MenuBar.MenuBarWindow.CreateExampleScript());
+        Bool(ExternalStatusItemsBox, v => S.ExternalStatusItems = v);
         Bool(ClipboardHistoryBox, v => S.ClipboardHistory = v);
         Bool(ClipboardImagesBox, v => S.ClipboardImages = v);
         Bool(MenuBarShowNotifications, v => S.MenuBarShowNotifications = v);

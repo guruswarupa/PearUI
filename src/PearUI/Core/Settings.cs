@@ -71,6 +71,8 @@ public class AppSettings
     public int MenuBarRevealDelayMs { get; set; } = 120;
     /// <summary>With auto-hide on: width at each top corner where the pointer does not bring the bar back. 0 = the whole edge works.</summary>
     public int MenuBarCornerIgnoreWidth { get; set; }
+    /// <summary>Show status items that other programs describe in %LOCALAPPDATA%\PearUI\widgets\*.json. Off until the user opts in.</summary>
+    public bool ExternalStatusItems { get; set; }
     public bool ClockShowSeconds { get; set; }
     public bool ClockShowDate { get; set; } = true;
     public bool Clock24Hour { get; set; }

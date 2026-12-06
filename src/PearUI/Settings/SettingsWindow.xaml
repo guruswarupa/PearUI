@@ -407,6 +407,13 @@
                         <StackPanel>
                             <CheckBox x:Name="ShowBatteryPercent" Content="Show battery percentage"/>
                             <Separator/>
+                            <CheckBox x:Name="ExternalStatusItemsBox" Content="Show status items from other programs"/>
+                            <WrapPanel IsEnabled="{Binding IsChecked, ElementName=ExternalStatusItemsBox}" Margin="0,2,0,8">
+                                <Button x:Name="ExternalOpenFolderButton" Content="Open folder" Style="{StaticResource FlatButton}" Margin="0,0,8,0"/>
+                                <Button x:Name="ExternalExampleButton" Content="Create example script" Style="{StaticResource FlatButton}"/>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="Programs can describe a short text for the bar in a .json file in %LOCALAPPDATA%\PearUI\widgets. Clicking one opens its link (for example myapp://toggle)."/>
+                            <Separator/>
                             <CheckBox x:Name="ClipboardHistoryBox" Content="Clipboard history (kept until you clear it)"/>
                             <CheckBox x:Name="ClipboardImagesBox" Content="Keep copied images" Margin="22,4,0,0"
                                       IsEnabled="{Binding IsChecked, ElementName=ClipboardHistoryBox}"/>
