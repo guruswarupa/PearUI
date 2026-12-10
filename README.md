@@ -16,6 +16,18 @@ The Mac's menu bar, Dock, instant search, All Apps, Control Center and Stage Man
 
 [**⬇ Download for Windows**](https://github.com/guruswarupa/PearUI/releases/latest) &nbsp;·&nbsp; [Features](#what-you-get) &nbsp;·&nbsp; [FAQ](#faq) &nbsp;·&nbsp; [Contribute](CONTRIBUTING.md)
 
+<a href="https://apps.microsoft.com/detail/9p3cn5t69jnr?hl=en-US&gl=IN">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg"
+       width="200"
+       alt="Get it from Microsoft Store">
+</a>
+
+### Install via WinGet
+
+```powershell
+winget install PearUI
+```
+
 <a href="https://trendshift.io/repositories/382261?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-382261" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/382261/daily?language=C%23" alt="guruswarupa%2FPearUI | Trendshift" width="250" height="55"/></a>
 
 <br>
