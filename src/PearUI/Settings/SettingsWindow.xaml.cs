@@ -134,6 +134,8 @@ public partial class SettingsWindow : Shell.OverlayWindow
         ClockShowDate.IsChecked = S.ClockShowDate;
         ClockShowSeconds.IsChecked = S.ClockShowSeconds;
         Clock24Hour.IsChecked = S.Clock24Hour;
+        ClockFormatBox.Text = S.ClockFormat ?? "";
+        UpdateClockFormatPreview();
         ClockCentered.IsChecked = S.ClockCentered;
         ShowBatteryPercent.IsChecked = S.ShowBatteryPercent;
         WeatherCityBox.Text = S.WeatherCity ?? "";
@@ -230,6 +232,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(ClockShowSeconds, v => S.ClockShowSeconds = v);
         Bool(Clock24Hour, v => S.Clock24Hour = v);
         Bool(ClockCentered, v => S.ClockCentered = v);
+        ClockFormatBox.TextChanged += (_, _) => { UpdateClockFormatPreview(); if (_loading) return; S.ClockFormat = ClockFormatBox.Text.Trim(); Changed(); };
         WeatherUnitsBox.SelectionChanged += (_, _) =>
         {
             if (_loading || WeatherUnitsBox.SelectedItem is not ComboBoxItem item) return;
@@ -331,6 +334,14 @@ public partial class SettingsWindow : Shell.OverlayWindow
         DockIconSize.ValueChanged += (_, e) => { if (_loading) return; S.DockIconSize = e.NewValue; Changed(); };
         DockCornerRadius.ValueChanged += (_, e) => { if (_loading) return; S.DockCornerRadius = Math.Round(e.NewValue); Changed(); };
         DockMagnifiedSize.ValueChanged += (_, e) => { if (_loading) return; S.DockMagnifiedSize = e.NewValue; Changed(); };
+    }
+
+    private void UpdateClockFormatPreview()
+    {
+        string f = ClockFormatBox.Text.Trim();
+        if (f.Length == 0) { ClockFormatPreview.Text = ""; return; }
+        try { ClockFormatPreview.Text = Loc.T("Preview") + ": " + DateTime.Now.ToString(f.Length == 1 ? "%" + f : f, System.Globalization.CultureInfo.CurrentCulture); }
+        catch (FormatException) { ClockFormatPreview.Text = Loc.T("Not a valid format"); }
     }
 
     private void Changed()
