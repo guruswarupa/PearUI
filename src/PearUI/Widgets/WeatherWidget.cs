@@ -35,6 +35,11 @@ internal static class WeatherService
     /// <summary>Fahrenheit where the region does not use metric (the United States, Liberia, Myanmar).</summary>
     public static bool UseFahrenheit()
     {
+        switch (SettingsStore.Current.WeatherUnits)
+        {
+            case "Metric": return false;
+            case "Imperial": return true;
+        }
         try { return !new RegionInfo(CultureInfo.CurrentCulture.Name).IsMetric; } catch { return false; }
     }
 

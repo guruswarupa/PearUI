@@ -137,6 +137,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         ClockCentered.IsChecked = S.ClockCentered;
         ShowBatteryPercent.IsChecked = S.ShowBatteryPercent;
         WeatherCityBox.Text = S.WeatherCity ?? "";
+        foreach (ComboBoxItem i in WeatherUnitsBox.Items) if ((string)i.Tag == (S.WeatherUnits ?? "Auto")) WeatherUnitsBox.SelectedItem = i;
         ExternalStatusItemsBox.IsChecked = S.ExternalStatusItems;
         ClipboardHistoryBox.IsChecked = S.ClipboardHistory;
         ClipboardImagesBox.IsChecked = S.ClipboardImages;
@@ -229,6 +230,12 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(ClockShowSeconds, v => S.ClockShowSeconds = v);
         Bool(Clock24Hour, v => S.Clock24Hour = v);
         Bool(ClockCentered, v => S.ClockCentered = v);
+        WeatherUnitsBox.SelectionChanged += (_, _) =>
+        {
+            if (_loading || WeatherUnitsBox.SelectedItem is not ComboBoxItem item) return;
+            S.WeatherUnits = item.Tag as string ?? "Auto";
+            Changed();
+        };
         WeatherCityBox.TextChanged += (_, _) => { if (_loading) return; S.WeatherCity = WeatherCityBox.Text.Trim(); Changed(); };
         Bool(ShowBatteryPercent, v => S.ShowBatteryPercent = v);
         ExternalStatusItemsBox.Click += (_, _) => { if (ExternalStatusItemsBox.IsChecked == true) MenuBar.MenuBarWindow.EnsureSampleFile(); };
