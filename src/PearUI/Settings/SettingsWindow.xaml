@@ -332,6 +332,18 @@
                                 <TextBox x:Name="WeatherCityBox" Grid.Column="1" Width="200" Padding="6,3" VerticalAlignment="Center"
                                          Background="{DynamicResource Brush.GlassCard}" Foreground="{DynamicResource Brush.Text}" BorderBrush="{DynamicResource Brush.Separator}"/>
                             </Grid>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Temperature unit" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="WeatherUnitsBox" Grid.Column="1" MinWidth="220" VerticalAlignment="Center" Style="{StaticResource MacCombo}">
+                                    <ComboBoxItem Tag="Auto" Content="Automatic (by region)"/>
+                                    <ComboBoxItem Tag="Metric" Content="Celsius (°C)"/>
+                                    <ComboBoxItem Tag="Imperial" Content="Fahrenheit (°F)"/>
+                                </ComboBox>
+                            </Grid>
                             <TextBlock Style="{StaticResource Hint}" Text="For example London or Austin. Only the city name is sent, to Open-Meteo, and only while a Weather widget is on the desktop."/>
                             <Separator/>
                             <Grid Style="{StaticResource Row}">
