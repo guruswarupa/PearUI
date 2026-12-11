@@ -243,16 +243,6 @@ public sealed class TrafficLightsWindow : OverlayWindow
             HideOverlays();
             return;
         }
-        // A window that draws its own title bar (a browser's tab strip, a WinUI app, Electron) has no standard
-        // caption to put the dots into; overlaying them there looks pasted on, so leave its own buttons alone.
-        // Use the unclipped frame.Top so a maximised or top-aligned standard window is not misclassified when the
-        // menu bar clips r.Top down towards the client area.
-        if (DrawsOwnCaption(_target, frame.Top, barPx))
-        {
-            HideOverlays();
-            return;
-        }
-
         var settings = SettingsStore.Current;
         bool? buttonsRight = CaptionCoverWindow.ButtonsOnRight(_target, s, r, out var bounds);
         bool fixedLeft = settings.WindowControlsPosition == "Left";
@@ -316,27 +306,6 @@ public sealed class TrafficLightsWindow : OverlayWindow
         if (Handle != IntPtr.Zero) PlacePx(x, y, w, h);
         if (!IsVisible) Show();
         PlacePx(x, y, w, h);
-        try { double scale = Win32.GetScaleForWindow(Handle); Left = x / scale; Top = y / scale; } catch { }
-    }
-
-    /// <summary>
-    /// True when the window draws its own title bar. A standard window's client area starts below the caption (the
-    /// non-client title bar); a self-drawn one starts at the top of the window, with only the invisible resize frame
-    /// above it.
-    /// </summary>
-    private static bool DrawsOwnCaption(IntPtr hwnd, int windowTop, int barPx)
-    {
-        // Modern apps that paint their own frame or tab strip. Their title bar is app content, not a caption, so the
-        // Mac dots would sit on top of their tabs/toolbar rather than in a title bar.
-        string cls = Win32.GetClass(hwnd);
-        if (cls is "MSPaintApp" or "ApplicationFrameWindow" or "WinUIDesktopWin32WindowClass"
-            or "Windows.UI.Core.CoreWindow" or "Chrome_WidgetWin_1" or "Chrome_WidgetWin_0"
-            or "CASCADIA_HOSTING_WINDOW_CLASS") return true;
-        // Also catch any other app whose client area starts at the top of the window: there is no non-client
-        // caption above it.
-        var origin = new Win32.POINT { X = 0, Y = 0 };
-        if (!Win32.ClientToScreen(hwnd, ref origin)) return false;
-        return origin.Y - windowTop < barPx * 0.6;
     }
 
     private static bool HasCaption(IntPtr hwnd)
