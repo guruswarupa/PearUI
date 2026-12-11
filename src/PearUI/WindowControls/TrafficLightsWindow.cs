@@ -173,7 +173,19 @@ public sealed class TrafficLightsWindow : OverlayWindow
 
     private void OnMoved(IntPtr hwnd) => Follow();
 
+    private bool _following;
+
+    /// <summary>Showing a WPF window pumps messages, and a window event arriving meanwhile calls Follow again: a second Show() on a window
+    /// that is still being created throws "root Visual cannot have a parent". A call made while one is running is retried shortly instead.</summary>
     internal void Follow()
+    {
+        if (_following) { _resample.Stop(); _resample.Start(); return; }
+        _following = true;
+        try { FollowCore(); }
+        finally { _following = false; }
+    }
+
+    private void FollowCore()
     {
         var cfg = SettingsStore.Current;
         // The window-buttons switch hides this overlay. Turning off "Put them inside each app" only turns off the
