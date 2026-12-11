@@ -29,7 +29,7 @@ public sealed class CaptionCoverWindow : OverlayWindow
 
     // The border rounds the outer corner to match the target window.
     private readonly System.Windows.Controls.Border _fill = new();
-    private Color _color;
+    private Color _top, _mid, _bottom;
     private bool _haveColour;
     private IntPtr _lastTarget;
 
@@ -38,6 +38,10 @@ public sealed class CaptionCoverWindow : OverlayWindow
         Title = "PearUI Caption Cover";
         Width = CoverW;
         Height = TitleBarMetrics.DefaultDip;
+        // Never appear at a default position before Cover has placed it.
+        WindowStartupLocation = System.Windows.WindowStartupLocation.Manual;
+        Left = -20000;
+        Top = -20000;
         Background = Brushes.Transparent;
         WrapContent = false;
         Content = _fill;
@@ -147,12 +151,14 @@ public sealed class CaptionCoverWindow : OverlayWindow
 
         // Sample just inside the cover's inner edge, where the actual title bar is still visible, but only where the window really is
         // on top: the Alt+Tab switcher would hand us its dimmed, blurred colour, and the cover would keep it.
-        int inset = (int)(6 * scale);
+        int inset = (int)(3 * scale);
         int sx = right ? x - inset : x + w + inset, sy = y + (int)Math.Min(4 * scale, h / 3.0);
         bool onTop = dragging || Win32.GetAncestor(WindowFromPoint(new Win32.POINT { X = sx, Y = sy }), 2 /*GA_ROOT*/) == target;
-        if (!dragging && onTop && SampleBar(sx, y, h, scale, right) is Color color)
+        if (!dragging && onTop && SampleBar(sx, y, h, scale, right) is Color[] stops)
         {
-            _color = color;
+            _top = stops[0];
+            _mid = stops[1];
+            _bottom = stops[2];
             _haveColour = true;
         }
         // Nothing sampled for this window yet: a cover in some other colour would be a block of the wrong colour. Wait for the sample.
@@ -161,11 +167,12 @@ public sealed class CaptionCoverWindow : OverlayWindow
             if (IsVisible) Hide();
             return false;
         }
-        _fill.Background = new SolidColorBrush(_color);
+        _fill.Background = BuildBrush();
         double radius = Win32.IsZoomed(target) ? 0 : 8;
         _fill.CornerRadius = new System.Windows.CornerRadius(right ? 0 : radius, right ? radius : 0, 0, 0);
         if (!IsVisible) Show();
         PlacePx(x, y, w, h);
+        try { double s = Win32.GetScaleForWindow(Handle); Left = x / s; Top = y / s; } catch { }
         return onTop;
     }
 
@@ -173,15 +180,35 @@ public sealed class CaptionCoverWindow : OverlayWindow
     /// The bar's colour from several points (two columns, three rows in its upper part), the one most of them agree on: a single
     /// pixel can land on a glyph, a tab edge or a 1-pixel highlight line and paint the whole cover in the wrong colour.
     /// </summary>
-    private static Color? SampleBar(int x, int top, int barH, double scale, bool right)
+    private static Color[] SampleBar(int x, int top, int barH, double scale, bool right)
     {
-        var points = new List<Color>();
-        foreach (int dx in new[] { 0, (right ? -1 : 1) * (int)(14 * scale) })
-            foreach (double f in new[] { 0.2, 0.35, 0.5 })
-                if (Sample(x + dx, top + (int)(barH * f)) is Color c) points.Add(c);
-        if (points.Count == 0) return null;
-        static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) <= 9;
-        return points.OrderByDescending(p => points.Count(q => Near(p, q))).First();
+        if (barH < 3) return null;
+        var stops = new Color[3];
+        double[] fractions = { 0.15, 0.5, 0.85 };
+        for (int i = 0; i < 3; i++)
+        {
+            var points = new List<Color>();
+            foreach (int dx in new[] { 0, (right ? -1 : 1) * (int)(14 * scale) })
+                foreach (int dy in new[] { 0, (int)(4 * scale) })
+                {
+                    int yy = Math.Clamp(top + (int)(barH * fractions[i]) + dy, top, top + barH - 1);
+                    if (Sample(x + dx, yy) is Color c) points.Add(c);
+                }
+            if (points.Count == 0) return null;
+            stops[i] = points.OrderByDescending(p => points.Count(q => Near(p, q))).First();
+        }
+        return stops;
+    }
+
+    private static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) <= 9;
+
+    /// <summary>A title bar is not one flat colour: painting it with three sampled stops keeps the cover from reading as a patch.</summary>
+    private System.Windows.Media.Brush BuildBrush()
+    {
+        if (Near(_top, _bottom) && Near(_top, _mid)) return new SolidColorBrush(_top);
+        var brush = new LinearGradientBrush(_top, _bottom, 90);
+        brush.GradientStops.Insert(1, new GradientStop(_mid, 0.5));
+        return brush;
     }
 
 

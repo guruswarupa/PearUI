@@ -111,7 +111,7 @@ public static class Win32
     public const int DWMWCP_ROUNDSMALL = 3;
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
-    public const uint GA_ROOTOWNER = 3;
+    public const uint GA_ROOTOWNER = 3, GA_ROOT = 2;
     public const uint GW_OWNER = 4;
 
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
@@ -142,8 +142,10 @@ public static class Win32
     [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr w, string l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
     [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT pt);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string name);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string name);
