@@ -41,6 +41,8 @@ public static class NetworkMenus
 
     public static async Task ShowWifiMenuAsync(int x, int y)
     {
+        // Asked in the background: it is a network round trip and the list below is already being gathered.
+        var portalTask = PortalCheck.CheckAsync();
         var entries = new List<GlassMenu.Entry>();
         try
         {
@@ -85,6 +87,16 @@ public static class NetworkMenus
             }
         }
         catch { entries.Add(new GlassMenu.Entry("Couldn't list networks", Enabled: false)); }
+
+        // A network that has not let you through yet: this is the sign-in the hidden taskbar would have offered.
+        // Never block the menu for seconds when offline or behind a slow captive portal.
+        (bool Online, string Page) portal = (false, PortalCheck.RedirectUrl);
+        if (await Task.WhenAny(portalTask, Task.Delay(350)) == portalTask)
+            portal = await portalTask;
+        entries.Add(null);
+        entries.Add(portal.Online
+            ? new GlassMenu.Entry(Loc.T("Online — nothing to sign in to"), Enabled: false)
+            : new GlassMenu.Entry(Loc.T("Sign in to the network…"), Gesture: "🔗", Action: () => Launch.Open(portal.Page)));
 
         entries.Add(null);
         entries.Add(new GlassMenu.Entry("Wi‑Fi Settings…", Action: () => Launch.Settings("network-wifi")));
