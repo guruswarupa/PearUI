@@ -266,12 +266,25 @@ public partial class MenuBarWindow : OverlayWindow
     {
         var s = SettingsStore.Current;
         var now = DateTime.Now;
-        string time = s.Clock24Hour
-            ? now.ToString(s.ClockShowSeconds ? "HH:mm:ss" : "HH:mm", CultureInfo.CurrentCulture)
-            : now.ToString(s.ClockShowSeconds ? "h:mm:ss tt" : "h:mm tt", CultureInfo.CurrentCulture);
-        ClockText.Text = s.ClockShowDate ? now.ToString("ddd d MMM", CultureInfo.CurrentCulture) + "   " + time : time;
+        ClockText.Text = FormatClock(s, now, reserveWidth: false);
         ReserveClockWidth(s, now);
         PlaceClock(s);
+    }
+
+    private static string FormatClock(AppSettings settings, DateTime now, bool reserveWidth)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        string hourFormat = settings.Clock24Hour ? "HH" : reserveWidth ? "hh" : "h";
+        string minuteFormat = settings.ClockShowSeconds ? ":mm:ss" : ":mm";
+        string designatorFormat = settings.Clock24Hour ? "" : " tt";
+        string time = now.ToString(hourFormat + minuteFormat + designatorFormat, culture);
+
+        // Give the time a left-to-right context so a Hebrew date cannot separate the digits from AM/PM.
+        if (culture.TextInfo.IsRightToLeft) time = "\u200E" + time;
+        if (!settings.ClockShowDate) return time;
+
+        string date = now.ToString(reserveWidth ? "ddd dd MMM" : "ddd d MMM", culture);
+        return date + "   " + time;
     }
 
     /// <summary>The clock's width in the middle of the bar (its text plus 6 DIPs of padding each side), used in both
@@ -315,10 +328,7 @@ public partial class MenuBarWindow : OverlayWindow
     /// </summary>
     private void ReserveClockWidth(AppSettings s, DateTime now)
     {
-        string time = s.Clock24Hour
-            ? now.ToString(s.ClockShowSeconds ? "HH:mm:ss" : "HH:mm", CultureInfo.CurrentCulture)
-            : now.ToString(s.ClockShowSeconds ? "hh:mm:ss tt" : "hh:mm tt", CultureInfo.CurrentCulture);
-        string text = s.ClockShowDate ? now.ToString("ddd dd MMM", CultureInfo.CurrentCulture) + "   " + time : time;
+        string text = FormatClock(s, now, reserveWidth: true);
 
         _widestDigit ??= WidestDigit();
         string template = System.Text.RegularExpressions.Regex.Replace(text, "[0-9]", _widestDigit);
