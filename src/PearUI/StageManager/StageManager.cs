@@ -247,6 +247,16 @@ public sealed class StageManager
                     }
         }
 
+        if (SettingsStore.Current.StageKeepWindows)
+        {
+            // Nothing is minimized: the apps already on stage stay there next to the new one.
+            foreach (var k in _stageKeys) newKeys.Add(k);
+            _stageKeys = newKeys;
+            _stageKey = app.Key;
+            StripChanged?.Invoke();
+            return;
+        }
+
         foreach (var a in Tracker.Apps.Where(a => _stageKeys.Contains(a.Key) && !newKeys.Contains(a.Key))) TuckAway(a);
         foreach (var a in Tracker.Apps.Where(a => newKeys.Contains(a.Key) && a.Key != app.Key)) TuckAway(a, keep);
         _stageKeys = newKeys;

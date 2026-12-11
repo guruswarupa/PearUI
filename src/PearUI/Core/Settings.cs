@@ -173,6 +173,8 @@ public class AppSettings
     /// visible whenever the window in front does not reach the strip (on the empty desktop, or while a menu such as the pear menu is open).
     /// </summary>
     public bool StageStripOnlyAtEdge { get; set; } = true;
+    /// <summary>Stage Manager leaves the other windows open when you switch apps instead of minimizing them (the strip still lists them).</summary>
+    public bool StageKeepWindows { get; set; }
     public string HotCornerTopLeft { get; set; } = "None";
     public string HotCornerTopRight { get; set; } = "None";
     public string HotCornerBottomLeft { get; set; } = "Mission Control";
