@@ -423,6 +423,18 @@
                             <CheckBox x:Name="Clock24Hour" Content="Use a 24 hour clock"/>
                             <Separator/>
                             <CheckBox x:Name="ClockCentered" Content="Show the clock in the middle of the menu bar"/>
+                            <Separator/>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Custom format" VerticalAlignment="Center"/>
+                                <TextBox x:Name="ClockFormatBox" Grid.Column="1" Width="200" Padding="6,3" VerticalAlignment="Center"
+                                         Background="{DynamicResource Brush.GlassCard}" Foreground="{DynamicResource Brush.Text}" BorderBrush="{DynamicResource Brush.Separator}"/>
+                            </Grid>
+                            <TextBlock x:Name="ClockFormatPreview" Style="{StaticResource Hint}"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Optional. A .NET date and time format such as yyyy/MM/dd HH:mm or ddd MMM dd HH:mm:ss. Leave empty to use the options above."/>
                         </StackPanel>
                     </Border>
                     <TextBlock Text="STATUS ITEMS" Style="{StaticResource GroupLabel}"/>

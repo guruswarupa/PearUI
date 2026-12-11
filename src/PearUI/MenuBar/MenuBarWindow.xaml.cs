@@ -274,6 +274,12 @@ public partial class MenuBarWindow : OverlayWindow
     private static string FormatClock(AppSettings settings, DateTime now, bool reserveWidth)
     {
         var culture = CultureInfo.CurrentCulture;
+        string custom = settings.ClockFormat?.Trim();
+        if (!string.IsNullOrEmpty(custom))
+        {
+            try { return now.ToString(custom.Length == 1 ? "%" + custom : custom, culture); }
+            catch (FormatException) { }   // an invalid format falls back to the options below
+        }
         string hourFormat = settings.Clock24Hour ? "HH" : reserveWidth ? "hh" : "h";
         string minuteFormat = settings.ClockShowSeconds ? ":mm:ss" : ":mm";
         string designatorFormat = settings.Clock24Hour ? "" : " tt";

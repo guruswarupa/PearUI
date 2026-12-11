@@ -76,6 +76,8 @@ public class AppSettings
     public bool ClockShowSeconds { get; set; }
     public bool ClockShowDate { get; set; } = true;
     public bool Clock24Hour { get; set; }
+    /// <summary>A .NET date and time format string for the menu bar clock (for example "yyyy/MM/dd HH:mm"). Empty = use the options above.</summary>
+    public string ClockFormat { get; set; } = "";
     /// <summary>The clock sits in the middle of the menu bar instead of at its right end (it goes back there while it doesn't fit).</summary>
     public bool ClockCentered { get; set; }
     public bool ShowBatteryPercent { get; set; } = true;
