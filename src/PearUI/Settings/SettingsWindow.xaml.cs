@@ -172,6 +172,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
 
         StageManagerEnabled.IsChecked = PearUI.StageManager.StageManager.Instance.Enabled;
         StageStripOnlyAtEdge.IsChecked = S.StageStripOnlyAtEdge;
+        StageKeepWindows.IsChecked = S.StageKeepWindows;
         DockShowAllApps.IsChecked = S.DockShowAllApps;
         DockShowMissionControl.IsChecked = S.DockShowMissionControl;
         ShelfEnabledBox.IsChecked = S.ShelfEnabled;
@@ -303,6 +304,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(WidgetsEnabledBox, v => S.WidgetsEnabled = v);
         WidgetsResetButton.Click += (_, _) => Widgets.WidgetHost.Instance.ResetPositions();
         Bool(StageStripOnlyAtEdge, v => S.StageStripOnlyAtEdge = v);
+        Bool(StageKeepWindows, v => S.StageKeepWindows = v);
         StageManagerEnabled.Click += (_, _) => PearUI.StageManager.StageManager.Instance.SetEnabled(StageManagerEnabled.IsChecked == true);
         AllAppsHotkeyBox.SelectionChanged += (_, _) =>
         {
