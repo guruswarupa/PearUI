@@ -2,6 +2,27 @@
 
 All notable changes to PearUI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.9] - 2026-12-11
+
+### Added
+- **Temperature unit for the Weather widget** (#92). Settings → Desktop → Widgets → "Temperature unit": *Automatic (by region)*, *Celsius* or *Fahrenheit*. Automatic is the old behaviour.
+- **Custom menu bar clock format** (#68). Settings → Menu Bar → Clock → "Custom format" takes a .NET date and time format such as `yyyy/MM/dd HH:mm` or `ddd MMM dd HH:mm:ss`, with a live preview under the box. Empty, or a format that is not valid, uses the options above it.
+- **Stage Manager can keep other windows open** (#91). Settings → Desktop → Stage Manager → "Keep other windows open when I switch apps" (off by default) stops it minimizing the previous app, so two windows can stay side by side. The strip still lists them.
+- **Sign in to the network from the Wi-Fi menu** (#88, thanks to FlozeIII). The menu has a "Sign in to the network…" entry that opens the sign-in page of a captive portal (campus, hotel), or says you are online. It asks in the background and never holds the menu back for more than a third of a second.
+- **Icon picker for local .icns and .png files** without an API key, also in the Dock menu (#84, thanks to FlozeIII).
+
+### Changed
+- **Animations stay in step on high refresh rate displays** (Motion, the cursor finder and the Stage Manager strip).
+
+### Fixed
+- **Duplicate notification banners** (#89, #94, thanks to FlozeIII). A notification that fell out of the list but stayed in Windows' database was shown again on the next check, so the same banner could appear several times. Rows already seen are now remembered, and an identical banner is not shown twice within 3 seconds. It still appears in the list.
+- **Clicking a notification, or an app in Background apps, wakes an app that is hidden in the tray** (#89) instead of starting a second copy that opens on a login screen.
+- **The window buttons no longer flicker, clip or sit in the wrong place** (#90, thanks to FlozeIII). The overlay is placed before it is shown, so it no longer flashes at the previous window's spot. On a maximized window the dots stay inside the visible title bar, and they are hidden for a window that is covered or hidden. The strip over an app's own buttons is painted with the title bar's top, middle and bottom colours instead of one flat colour. The dots no longer stay behind when their window closes.
+- **A crash in the window buttons** ("The root Visual of a VisualTarget cannot have a parent", #95). A window event arriving while the overlay was being shown started a second `Show()`. A call made during one is now retried a moment later.
+- **The menu bar clock keeps the time together next to a right-to-left date** (#87, thanks to NetanelHarris).
+- **Efficiency mode is no longer switched on by mistake on AC power** when Windows' Energy Saver override is armed (#82, thanks to FlozeIII).
+- **In-app window buttons answer animation requests reliably** and the border inset is the same on both sides (#83, thanks to FlozeIII).
+
 ## [1.6.8] - 2026-12-06
 
 ### Added
