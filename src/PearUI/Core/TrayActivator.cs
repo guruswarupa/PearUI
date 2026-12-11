@@ -23,6 +23,72 @@ public static class TrayActivator
     private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 
+    /// <summary>True when the running program owns an Electron tray icon host window.</summary>
+    public static bool HasTrayHost(string exePath)
+    {
+        if (string.IsNullOrEmpty(exePath)) return false;
+        try
+        {
+            foreach (var host in FindHosts())
+            {
+                Win32.GetWindowThreadProcessId(host, out uint pid);
+                string path = Win32.GetProcessPath(pid);
+                if (path != null && SameProgram(path, exePath)) return true;
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    /// <summary>
+    /// Shows and brings forward the program's existing main window, hidden ones included. Chat programs keep their main
+    /// window hidden while they run in the tray, and starting the exe again would open a second instance (a login screen
+    /// that says "already logged in"). True when a window was found and shown.
+    ///
+    /// Electron apps that own a tray host suspend Chromium rendering on BrowserWindow.hide(): forcing their hidden HWND
+    /// visible with raw ShowWindow(SW_SHOW) leaves the UI frozen, so hidden/off-screen windows are skipped for them and
+    /// left to <see cref="RestoreOrFallback"/>.
+    /// </summary>
+    public static bool TryWakeMainWindow(string exePath)
+    {
+        if (string.IsNullOrEmpty(exePath)) return false;
+        try
+        {
+            bool skipHidden = HasTrayHost(exePath);
+            IntPtr best = IntPtr.Zero;
+            long bestScore = 0;
+            Win32.EnumWindows((h, _) =>
+            {
+                Win32.GetWindowThreadProcessId(h, out uint pid);
+                if (pid == 0) return true;
+                string path = Win32.GetProcessPath(pid);
+                if (path == null || !SameProgram(path, exePath)) return true;
+                bool visible = Win32.IsWindowVisible(h);
+                if (skipHidden && !visible) return true;
+                if (Win32.GetTitle(h).Length == 0) return true;
+                long style = Win32.GetWindowLongPtr(h, Win32.GWL_EXSTYLE).ToInt64();
+                if ((style & Win32.WS_EX_TOOLWINDOW) != 0) return true;
+                if (!Win32.GetWindowRect(h, out var r)) return true;
+                long w = r.Right - r.Left, ht = r.Bottom - r.Top;
+                if (w < 200 || ht < 150) return true;                 // a status sliver, not a window
+                if (skipHidden && !Win32.IsIconic(h))
+                {
+                    var rect = new System.Drawing.Rectangle(r.Left, r.Top, (int)w, (int)ht);
+                    if (!System.Windows.Forms.Screen.FromRectangle(rect).Bounds.IntersectsWith(rect)) return true;
+                }
+                long score = w * ht * (visible ? 4 : 1);              // a visible window beats a hidden one
+                if (score > bestScore) { bestScore = score; best = h; }
+                return true;
+            }, IntPtr.Zero);
+
+            if (best == IntPtr.Zero) return false;
+            Win32.ShowWindow(best, Win32.IsIconic(best) ? Win32.SW_RESTORE : Win32.SW_SHOW);
+            Win32.ActivateWindow(best);
+            return true;
+        }
+        catch { return false; }
+    }
+
     /// <summary>
     /// True when the program at <paramref name="exePath"/> has a tray icon host and a click was sent to it: the caller must not start the
     /// program again. False when there is nothing to click (not running, not an Electron app), so the caller opens the program as usual.

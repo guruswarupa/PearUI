@@ -35,6 +35,7 @@ internal sealed class NotificationService
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private readonly List<NotificationItem> _items = new();
     private readonly HashSet<long> _dismissed = new();
+    private readonly HashSet<long> _seen = new();       // every row already shown, even if the list later drops it
     private bool _first = true, _polling, _running;
 
     /// <summary>The notifications in the list, newest first.</summary>
@@ -100,16 +101,24 @@ internal sealed class NotificationService
         {
             var found = await Task.Run(ReadAll);
             if (found == null) return;
+            if (_first)
+            {
+                // Everything already in Windows' notification list when PearUI starts is history. Remember every row,
+                // so one that later slides into the visible window cannot pop up as if it had just arrived.
+                foreach (var id in await Task.Run(ReadIds)) _seen.Add(id);
+            }
 
             var ids = new HashSet<long>(found.Select(f => f.Id));
             bool changed = _items.RemoveAll(i => !ids.Contains(i.Id)) > 0;   // dismissed in Windows
             var fresh = new List<NotificationItem>();
             foreach (var n in found.OrderBy(f => f.Id))
             {
-                if (_dismissed.Contains(n.Id) || _items.Any(i => i.Id == n.Id)) continue;
-                _items.Add(n);
-                fresh.Add(n);
-                changed = true;
+                if (_dismissed.Contains(n.Id)) continue;
+                // _seen remembers every row ever added. The list is capped below the query's window, so a row that
+                // falls out of the list (but stays in the database) must not count as a new notification next poll.
+                bool first = _seen.Add(n.Id);
+                if (_items.All(i => i.Id != n.Id)) { _items.Add(n); changed = true; }
+                if (first) fresh.Add(n);
             }
             _items.Sort((a, b) => b.Id.CompareTo(a.Id));
             if (_items.Count > 60) _items.RemoveRange(60, _items.Count - 60);
@@ -123,6 +132,19 @@ internal sealed class NotificationService
         finally { _polling = false; }
     }
 
+    private static List<long> ReadIds()
+    {
+        var ids = new List<long>();
+        try
+        {
+            using var db = WinSqlite.OpenRead(Db);
+            if (db == null) return ids;
+            db.Query("SELECT n.Id FROM Notification n WHERE n.Type = 'toast'", r => ids.Add(r.Int(0)));
+        }
+        catch { }
+        return ids;
+    }
+
     private static List<NotificationItem> ReadAll()
     {
         if (!File.Exists(Db)) return null;
@@ -130,7 +152,7 @@ internal sealed class NotificationService
         if (db == null) return null;
         var list = new List<NotificationItem>();
         bool ok = db.Query(
-            "SELECT n.Id, h.PrimaryId, n.Payload, n.ArrivalTime FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Type = 'toast' ORDER BY n.Id DESC LIMIT 80",
+            "SELECT n.Id, h.PrimaryId, n.Payload, n.ArrivalTime FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Type = 'toast' ORDER BY n.Id DESC LIMIT 60",
             r =>
             {
                 var item = Parse(r.Int(0), r.Text(1), r.Text(2), r.Int(3));

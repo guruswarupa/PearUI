@@ -28,6 +28,35 @@ internal static class NotificationCards
     public static void OpenApp(NotificationItem n)
     {
         if (string.IsNullOrEmpty(n.Aumid)) return;
+
+        // A chat app running in the tray keeps its main window hidden. Starting it again would open a second copy and
+        // a login screen that says "already logged in", so wake the window it already has first.
+        string exe = AppCatalog.Instance.FindByAumid(n.Aumid)?.ExePath
+                     ?? AppCatalog.ResolveAppsFolderPath(n.Aumid);
+        if (string.IsNullOrEmpty(exe) && !string.IsNullOrEmpty(n.AppName))
+            exe = AppCatalog.Instance.Apps
+                .FirstOrDefault(a => string.Equals(a.Name, n.AppName, StringComparison.CurrentCultureIgnoreCase))?.ExePath;
+        if (string.IsNullOrEmpty(exe) && !string.IsNullOrEmpty(n.AppName))
+            exe = WindowTracker.Instance.Apps
+                .FirstOrDefault(a => string.Equals(a.Name, n.AppName, StringComparison.CurrentCultureIgnoreCase))?.ExePath;
+        if (string.IsNullOrEmpty(exe) && !string.IsNullOrEmpty(n.AppName))
+        {
+            try
+            {
+                foreach (var process in System.Diagnostics.Process.GetProcessesByName(n.AppName))
+                {
+                    try { exe ??= Win32.GetProcessPath((uint)process.Id); }
+                    finally { process.Dispose(); }
+                }
+            }
+            catch { }
+        }
+        if (!string.IsNullOrEmpty(exe))
+        {
+            if (TrayActivator.TryWakeMainWindow(exe)) return;
+            if (TrayActivator.RestoreOrFallback(exe, () => Launch.Open(@"shell:AppsFolder\" + n.Aumid))) return;
+        }
+
         Launch.Open(@"shell:AppsFolder\" + n.Aumid);
     }
 
@@ -226,6 +255,9 @@ internal static class NotificationBanners
     }
 
     private static readonly List<Banner> Open = new();
+    // The same mail (or a notification row rewritten by the app) can arrive again with another database id. A short
+    // content memory stops it from popping the same banner over and over; it still appears in the list.
+    private static readonly Dictionary<string, DateTime> Recent = new(StringComparer.Ordinal);
     private static readonly DispatcherTimer Tick = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private static bool _started;
 
@@ -256,6 +288,11 @@ internal static class NotificationBanners
     {
         if (SystemStatus.GetDoNotDisturb() || !SettingsStore.Current.CustomNotifications) return;   // Focus: nothing pops up (it is still in the list)
         if (GameDetector.IsGameInFront()) return;   // never over a game; it stays in the list
+        var now = DateTime.UtcNow;
+        foreach (var key in Recent.Where(p => (now - p.Value).TotalSeconds > 3).Select(p => p.Key).ToList()) Recent.Remove(key);
+        string signature = n.Aumid + "\n" + n.Title + "\n" + n.Body;
+        if (Recent.TryGetValue(signature, out var shown) && (now - shown).TotalSeconds < 3) return;
+        Recent[signature] = now;
         var b = new Banner(n, (banner, clicked) =>
         {
             if (clicked) { NotificationCards.OpenApp(n); NotificationService.Instance.Dismiss(n.Id); }

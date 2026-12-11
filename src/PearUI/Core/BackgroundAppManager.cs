@@ -167,9 +167,12 @@ public static class BackgroundAppManager
     {
         try
         {
-            // An app that closed to the tray (its icon cannot be clicked with the taskbar hidden): send the click, never start it twice.
+            // Electron apps that closed to the tray (QQ, Discord, Slack…) suspend rendering on BrowserWindow.hide():
+            // click their tray icon first so they show their own window properly instead of raw ShowWindow(SW_SHOW).
             // (If no window shows up in three seconds the program is started the old way.)
             if (TrayActivator.RestoreOrFallback(app.ExePath, () => OpenByStarting(app))) return;
+            // Non-Electron apps that closed to the tray keep their main window hidden: show that before starting again.
+            if (TrayActivator.TryWakeMainWindow(app.ExePath)) return;
             OpenByStarting(app);
         }
         catch { }

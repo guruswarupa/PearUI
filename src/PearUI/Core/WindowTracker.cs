@@ -510,22 +510,26 @@ public sealed class WindowTracker : IDisposable
     }
 
     /// <summary>True when the foreground window covers the whole monitor (games, videos, presentations).</summary>
-    public bool IsFullScreenOn(Win32.RECT monitor)
+    public bool IsFullScreenOn(Win32.RECT monitor) => FullScreenWindow(monitor) != IntPtr.Zero;
+
+    /// <summary>The window that covers the whole monitor, or zero. The caller can tell a game from a video or a browser in F11.</summary>
+    public IntPtr FullScreenWindow(Win32.RECT monitor)
     {
         IntPtr fg = Win32.GetForegroundWindow();
-        if (fg == IntPtr.Zero || fg == Win32.GetShellWindow()) return false;
+        if (fg == IntPtr.Zero || fg == Win32.GetShellWindow()) return IntPtr.Zero;
         Win32.GetWindowThreadProcessId(fg, out uint pid);
-        if (pid == _ownPid) return false;
+        if (pid == _ownPid) return IntPtr.Zero;
         string cls = Win32.GetClass(fg);
-        if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
+        if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd") return IntPtr.Zero;
         // A game in front counts as full screen whatever its window size is right now: it resizes several times on the way into full screen,
         // and anything of ours left on top at that moment makes it minimise itself.
-        if (!Win32.IsIconic(fg) && GameDetector.IsGameProcess(fg)) return true;
+        if (!Win32.IsIconic(fg) && GameDetector.IsGameProcess(fg)) return fg;
         // A window with a normal title bar is just a big window (WindowFitter shrinks it), not full screen.
         long style = Win32.GetWindowLongPtr(fg, Win32.GWL_STYLE).ToInt64();
-        if ((style & 0x00C00000L) == 0x00C00000L) return false;
+        if ((style & 0x00C00000L) == 0x00C00000L) return IntPtr.Zero;
         Win32.GetWindowRect(fg, out var r);
-        return r.Left <= monitor.Left && r.Top <= monitor.Top && r.Right >= monitor.Right && r.Bottom >= monitor.Bottom;
+        bool covers = r.Left <= monitor.Left && r.Top <= monitor.Top && r.Right >= monitor.Right && r.Bottom >= monitor.Bottom;
+        return covers ? fg : IntPtr.Zero;
     }
 
     // ---------- window actions ----------
