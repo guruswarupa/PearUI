@@ -15,6 +15,25 @@ public sealed class BackgroundAppService
 
     public IReadOnlyList<BackgroundApp> Apps => _apps;
 
+    /// <summary>How an app is remembered in the settings (its order, its pin).</summary>
+    public static string KeyOf(BackgroundApp a) => a.Target ?? a.ExePath ?? a.Name;
+
+    public static bool IsPinned(BackgroundApp a) => (SettingsStore.Current.PinnedBackgroundApps ?? new()).Contains(KeyOf(a), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Raised on the UI thread when an app is pinned to or unpinned from the menu bar.</summary>
+    public static event Action PinsChanged;
+
+    public static void SetPinned(BackgroundApp a, bool pinned)
+    {
+        var list = new List<string>(SettingsStore.Current.PinnedBackgroundApps ?? new());
+        string key = KeyOf(a);
+        list.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+        if (pinned) list.Add(key);
+        SettingsStore.Current.PinnedBackgroundApps = list;
+        SettingsStore.Save(raiseEvent: false);
+        PinsChanged?.Invoke();
+    }
+
     /// <summary>Raised on a background thread when the list changed.</summary>
     public event Action Changed;
 
