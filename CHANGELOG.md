@@ -2,6 +2,21 @@
 
 All notable changes to PearUI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.0] - 2026-12-21
+
+### Added
+- **Pin background apps to the menu bar** (#100, #107). Right-click an app in Background apps and choose "Pin to Menu Bar" to give it an icon of its own next to the arrow. Click opens the app; right-click offers Open, Quit, Move Left, Move Right and Unpin. A pinned icon shows only while the app is running, like a tray icon.
+- **Excluded apps list for the Mac window buttons** (#102, #105). Settings → General → Mac window buttons → "Excluded apps" lists the programs that never get the buttons, each with a Remove button. Add one from the apps running now, by typing a name (`slack` or `slack.exe`), or by browsing for an `.exe`. Useful for apps that draw their own title bar (Electron, Flutter, Qt, chat and meeting apps).
+- **Choose the input method from the menu bar** (#103, thanks to FlozeIII). Right-click the input chip, or click it where the layout has no Chinese/English mode, to pick from your enabled input methods and keyboard layouts. With several input methods of one language the chip tells them apart (拼 and 狼 for Microsoft Pinyin and Weasel, US and UK for English layouts), and a ⇪ in front shows that Caps Lock is on.
+- **Right-click the Wi-Fi and Bluetooth tiles in Control Center** (#104, thanks to FlozeIII) to pick a network or connect a paired device, the same menus as the menu bar icons.
+- **SHA-256 hashes with every release** (#99, #106). The release notes list the hash of the installer and of the Store package, and `SHA256SUMS.txt` is attached, so a download can be checked against what the release workflow built (`Get-FileHash <file>` in PowerShell).
+
+### Changed
+- **The input chip is a bordered badge** and follows the window in front more closely: it reads the real focus window, sees English mode switched with Shift in browsers and Electron apps, and checks twice as often (every 250 ms), only while the menu bar is showing.
+
+### Fixed
+- **A right-click on the input chip no longer opens its menu and closes it again at once** on a Precision Touchpad (a two-finger tap can fire twice).
+
 ## [1.6.9] - 2026-12-11
 
 ### Added
