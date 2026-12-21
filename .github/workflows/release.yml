@@ -119,6 +119,18 @@ jobs:
           $text += "`n`n---`n**Downloads:** `PearUI-Setup-$v.exe` is the installer. `PearUI-$v.0.msix` is the package for the Microsoft Store; it is unsigned (Microsoft signs it when the Store certifies it), so it does not install by double-click."
           Set-Content -Path release-notes.md -Value $text -Encoding utf8
 
+      # SHA-256 of every file attached to the release, so a download can be checked against what this workflow built (listed in the release
+      # notes and as SHA256SUMS.txt; check one with `Get-FileHash <file>` in PowerShell).
+      - name: Write SHA-256 hashes
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist-signed/PearUI-Setup-*.exe, dist/PearUI-*.msix
+          $sums = $files | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+          Set-Content -Path SHA256SUMS.txt -Value $sums -Encoding ascii
+          $notes = "`n`n**SHA-256**`n`n" + '```' + "`n" + ($sums -join "`n") + "`n" + '```'
+          Add-Content -Path release-notes.md -Value $notes -Encoding utf8
+
       - name: Publish GitHub release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
@@ -126,4 +138,5 @@ jobs:
           files: |
             dist-signed/PearUI-Setup-*.exe
             dist/PearUI-*.msix
+            SHA256SUMS.txt
           body_path: release-notes.md
