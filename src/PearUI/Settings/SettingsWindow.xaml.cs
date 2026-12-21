@@ -111,6 +111,8 @@ public partial class SettingsWindow : Shell.OverlayWindow
         WindowButtonsBox.IsChecked = S.WindowControlsEnabled;
         WindowButtonsInAppBox.IsChecked = S.InjectWindowControls;
         WindowButtonsInAppBox.IsEnabled = S.WindowControlsEnabled;
+        ExcludedAppsPanel.IsEnabled = S.WindowControlsEnabled;
+        RebuildExcludedApps();
         WindowAnimationsBox.IsChecked = S.WindowAnimations;
         WindowAnimationsBox.IsEnabled = S.WindowControlsEnabled;
         MacContextMenuBox.IsChecked = S.MacContextMenu;
@@ -197,6 +199,67 @@ public partial class SettingsWindow : Shell.OverlayWindow
         TransparencyWarning.Visibility = Visibility.Collapsed;
     }
 
+    // ---------- Mac window buttons: excluded apps ----------
+    private void RebuildExcludedApps()
+    {
+        ExcludedAppsList.Children.Clear();
+        var list = S.WindowControlsExcludedApps ??= new List<string>();
+        foreach (var name in list.ToList())
+        {
+            var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var remove = new Button { Content = "Remove", Style = (Style)FindResource("FlatButton"), Margin = new Thickness(8, 0, 0, 0) };
+            Grid.SetColumn(remove, 1);
+            string captured = name;
+            remove.Click += (_, _) =>
+            {
+                S.WindowControlsExcludedApps.RemoveAll(x => string.Equals(x, captured, StringComparison.OrdinalIgnoreCase));
+                RebuildExcludedApps();
+                Changed();
+            };
+            row.Children.Add(remove);
+            ExcludedAppsList.Children.Add(row);
+        }
+    }
+
+    private void AddExcludedApp(string raw)
+    {
+        string name = Path.GetFileName((raw ?? "").Trim().Trim('"'));   // a pasted path becomes its file name
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var list = S.WindowControlsExcludedApps ??= new List<string>();
+        string stem = Path.GetFileNameWithoutExtension(name);
+        bool have = list.Any(e => { var n = e?.Trim(); return !string.IsNullOrEmpty(n) && (string.Equals(n, name, StringComparison.OrdinalIgnoreCase) || string.Equals(n, stem, StringComparison.OrdinalIgnoreCase)); });
+        if (!have) list.Add(name);
+        ExcludeInput.Text = "";
+        RebuildExcludedApps();
+        Changed();
+    }
+
+    private void ExcludeAdd_Click(object sender, RoutedEventArgs e) => AddExcludedApp(ExcludeInput.Text);
+
+    private void ExcludeBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Programs (*.exe)|*.exe", Title = "Choose an app to exclude" };
+        if (dlg.ShowDialog(this) == true) AddExcludedApp(dlg.FileName);
+    }
+
+    private void ExcludeInput_DropDownOpened(object sender, EventArgs e)
+    {
+        // The apps running now that have a window, as program file names.
+        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in System.Diagnostics.Process.GetProcesses())
+        {
+            try { if (p.MainWindowHandle != IntPtr.Zero && p.Id != Environment.ProcessId) names.Add(p.ProcessName + ".exe"); }
+            catch { }
+            finally { p.Dispose(); }
+        }
+        string typed = ExcludeInput.Text;
+        ExcludeInput.ItemsSource = names;
+        ExcludeInput.Text = typed;
+    }
+
     private void WireEvents()
     {
         void Bool(ToggleButton box, Action<bool> set) => box.Click += (_, _) => { set(box.IsChecked == true); Changed(); };
@@ -208,7 +271,7 @@ public partial class SettingsWindow : Shell.OverlayWindow
         Bool(AppSwitcherBox, v => S.MacAppSwitcher = v);
         Bool(ActivityMonitorBox, v => S.ActivityMonitorForTaskManager = v);
         Bool(FinderBox, v => S.FinderOnWinE = v);
-        Bool(WindowButtonsBox, v => { S.WindowControlsEnabled = v; WindowButtonsInAppBox.IsEnabled = v; WindowAnimationsBox.IsEnabled = v; });
+        Bool(WindowButtonsBox, v => { S.WindowControlsEnabled = v; WindowButtonsInAppBox.IsEnabled = v; WindowAnimationsBox.IsEnabled = v; ExcludedAppsPanel.IsEnabled = v; });
         Bool(WindowAnimationsBox, v => S.WindowAnimations = v);
         Bool(WindowButtonsInAppBox, v => S.InjectWindowControls = v);
         Bool(MacContextMenuBox, v => S.MacContextMenu = v);
