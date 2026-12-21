@@ -680,6 +680,9 @@ public partial class MenuBarWindow : OverlayWindow
                     Item("Open", () => BackgroundAppManager.Open(entry)),
                     Item("Quit", () => { _ = Task.Run(() => BackgroundAppManager.Quit(entry)).ContinueWith(_ => BackgroundAppService.Instance.RefreshNow()); }),
                     null,
+                    Item("Move Left", () => BackgroundAppService.MovePinned(entry, -1)),
+                    Item("Move Right", () => BackgroundAppService.MovePinned(entry, 1)),
+                    null,
                     Item("Unpin from Menu Bar", () => BackgroundAppService.SetPinned(entry, false))));
             };
             PinnedAppsPanel.Children.Add(button);
