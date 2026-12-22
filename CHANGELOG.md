@@ -2,6 +2,17 @@
 
 All notable changes to PearUI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.1] - 2026-12-22
+
+### Added
+- **PearUI for Linux** (#110). The same menu bar, Dock, search, All Apps, Finder, Terminal, Control Center and settings, built as a complete desktop session for Debian, Ubuntu, Fedora and Arch, with its own Wayland compositor. It is a separate edition with its own packages and releases (tags that start with `linux-v`); nothing in the Windows app changes because of it. See the README and `linux/`.
+
+### Changed
+- **The Windows source now lives in `windows/`** (the app, the installer, the Store package and the native helper moved there; the Linux edition is in `linux/`). The build, the installer and the release workflow follow the new paths. If you build PearUI yourself, use `windows/src/PearUI`, and `install.ps1` still works from the repository root.
+- **The README covers both editions**, with install steps for Windows and Linux.
+
+The Windows app itself is the same as 1.7.0.
+
 ## [1.7.0] - 2026-12-21
 
 ### Added
