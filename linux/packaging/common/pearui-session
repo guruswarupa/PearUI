@@ -1,0 +1,29 @@
+#!/bin/sh
+# Starts the PearUI desktop. Choose "PearUI" at the login screen, or run `pearui-session` from a text console.
+# (PearUI's compositor runs on top of `cage`, a small Wayland compositor that talks to the screen, until it has a
+# display backend of its own.) Set PEARUI_SOFTWARE_RENDERING=1 in ~/.config/pear/session.env for machines without a GPU
+# driver (a virtual machine, say).
+
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=PearUI XDG_SESSION_DESKTOP=PearUI
+export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland MOZ_ENABLE_WAYLAND=1
+export XCURSOR_THEME="${XCURSOR_THEME:-Adwaita}" XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
+export PEAR_FULLSCREEN=1 RUST_LOG="${RUST_LOG:-pear_wm=info}"
+
+# Your own settings for the session (one VAR=value per line).
+if [ -f "$HOME/.config/pear/session.env" ]; then
+    set -a
+    . "$HOME/.config/pear/session.env"
+    set +a
+fi
+if [ -n "$PEARUI_SOFTWARE_RENDERING" ]; then
+    export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo
+fi
+
+# The notification service, the clipboard and the rest need a session bus.
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- "$0" "$@"
+fi
+
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}"
+mkdir -p "$log_dir"
+exec cage -- pear-wm -c /usr/lib/pearui/session-inner > "$log_dir/pearui.log" 2>&1

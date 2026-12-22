@@ -1,0 +1,12 @@
+#!/bin/sh
+# What runs inside the PearUI session (started by pear-wm): the desktop's own programs.
+export GDK_BACKEND=wayland
+pear-wallpaper &
+sleep 0.5
+pear-bar &
+pear-dock &
+pear-clipd &
+pear-notify &
+pear-stage &
+pear-genie &
+wait

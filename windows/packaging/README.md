@@ -5,7 +5,7 @@ Microsoft re-signs a package it certifies, so the Store build needs no code-sign
 ## Build
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-msix.ps1 `
+powershell -ExecutionPolicy Bypass -File windows\packaging\build-msix.ps1 `
     -IdentityName "<Package/Identity/Name>" -Publisher "<Package/Identity/Publisher>" -PublisherDisplayName "<Publisher display name>"
 ```
 
@@ -20,7 +20,7 @@ The version comes from the newest `v*` git tag. Always bump it for a new submiss
 | Updates | GitHub check + one-click installer | None in the app: the Store updates it (`PackageIdentity.IsPackaged`) |
 | Start with Windows | Scheduled task / Startup shortcut | `PearUIStartup` start-up task from the manifest (`StartupManager`) |
 | Window-button hook | DLL copied to `%LOCALAPPDATA%\PearUI\hook` | DLL loaded straight from the package (writes to `%LOCALAPPDATA%` are private to a packaged app) |
-| Terminal look, Linux commands, PATH | Optional tasks in `installer\configure.ps1` | Not set up: a package cannot change other apps' settings or the user's PATH |
+| Terminal look, Linux commands, PATH | Optional tasks in `windows\installer\configure.ps1` | Not set up: a package cannot change other apps' settings or the user's PATH |
 | Uninstall | Removes what `configure.ps1` changed | The Store removes the package |
 
 ## Before submitting

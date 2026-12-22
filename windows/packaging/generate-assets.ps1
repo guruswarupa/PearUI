@@ -1,9 +1,9 @@
-# Regenerates the MSIX tile and logo images in packaging\Assets from docs\icon.png.
+# Regenerates the MSIX tile and logo images in packaging\Assets from ..\docs\icon.png.
 #   powershell -ExecutionPolicy Bypass -File packaging\generate-assets.ps1
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$src  = [System.Drawing.Image]::FromFile((Join-Path $root 'docs\icon.png'))
+$src  = [System.Drawing.Image]::FromFile((Join-Path (Split-Path -Parent $root) 'docs\icon.png'))
 $out  = Join-Path $root 'packaging\Assets'
 New-Item -ItemType Directory -Force $out | Out-Null
 

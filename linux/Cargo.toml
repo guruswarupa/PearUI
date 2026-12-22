@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["pear-core", "pear-ui", "pear-wm", "pear-bar", "pear-wallpaper", "pear-dock", "pear-launcher", "pear-settings", "pear-search", "pear-clipd", "pear-terminal", "pear-system", "pear-finder", "pear-notify", "pear-stage", "pear-genie"]
+
+# winit-wayland (nested backend) does `key + 8` on a host-provided u32; WSLg can send
+# out-of-range codes, which panics in debug builds. Keep checks on for our own code only.
+[profile.dev.package."*"]
+overflow-checks = false
+
+# Our own programs draw pictures pixel by pixel (thumbnails, the genie), so they are not built unoptimised even in a
+# development build; without this the animations stutter.
+[profile.dev]
+opt-level = 2
+
+# Smaller, faster programs in the packages.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true

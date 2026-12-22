@@ -1,0 +1,12 @@
+[package]
+name = "pear-bar"
+version = "0.1.0"
+edition = "2024"
+description = "PearUI for Linux: the menu bar"
+license = "MIT"
+
+[dependencies]
+pear-core = { path = "../pear-core" }
+pear-ui = { path = "../pear-ui" }
+gtk4 = { version = "0.10", features = ["v4_12"] }
+gtk4-layer-shell = "0.7"

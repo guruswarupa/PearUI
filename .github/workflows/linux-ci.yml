@@ -1,0 +1,48 @@
+name: Linux CI
+
+# Builds and tests PearUI for Linux on every change under linux/, in the same Debian image the .deb is built in,
+# so a missing library or a too-old Rust shows up here and not at release time.
+on:
+  push:
+    branches: [main]
+    paths: ['linux/**', '.github/workflows/linux-*.yml']
+  pull_request:
+    paths: ['linux/**', '.github/workflows/linux-*.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install the build tools and libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config \
+            libgtk-4-dev libgtk4-layer-shell-dev libvte-2.91-gtk4-dev libwayland-dev libxkbcommon-dev \
+            libegl-dev libgles-dev libgbm-dev libinput-dev libudev-dev libseat-dev libdrm-dev
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            linux/target
+          key: linux-${{ hashFiles('linux/Cargo.lock') }}
+          restore-keys: linux-
+      - name: Build
+        working-directory: linux
+        run: cargo build --workspace
+      - name: Test
+        working-directory: linux
+        run: cargo test --workspace
+      - name: The packaging script lays everything out
+        working-directory: linux
+        run: |
+          PROFILE=debug sh packaging/stage.sh /tmp/stage
+          test -x /tmp/stage/usr/bin/pear-wm
+          test -x /tmp/stage/usr/bin/pearui-session
+          test -f /tmp/stage/usr/share/wayland-sessions/pearui.desktop
+          test -f /tmp/stage/usr/share/pearui/assets/lang/fr.tsv

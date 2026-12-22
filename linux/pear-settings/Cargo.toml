@@ -1,0 +1,18 @@
+[package]
+name = "pear-settings"
+version = "0.1.0"
+edition = "2024"
+description = "PearUI for Linux: Settings"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "pear-settings"
+path = "src/main.rs"
+
+[dependencies]
+pear-core = { path = "../pear-core" }
+pear-ui = { path = "../pear-ui" }
+gtk4 = { version = "0.10", features = ["v4_12"] }

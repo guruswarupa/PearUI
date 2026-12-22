@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>PearUI for Linux</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:3rem auto;padding:0 1rem}pre{background:#f3f3f5;padding:.8rem 1rem;border-radius:8px;overflow:auto}code{font-family:ui-monospace,monospace}</style></head>
+<body>
+<h1>PearUI for Linux</h1>
+<p>Install PearUI from your distribution's package manager. It brings every program it needs with it, and updates arrive with the rest of your system's updates. Afterwards, choose <b>PearUI</b> at the login screen.</p>
+<h2>Debian, Ubuntu</h2>
+<pre><code>echo "deb [trusted=yes] https://guruswarupa.github.io/PearUI/linux/apt ./" | sudo tee /etc/apt/sources.list.d/pearui.list
+sudo apt update &amp;&amp; sudo apt install pearui</code></pre>
+<h2>Fedora</h2>
+<pre><code>sudo tee /etc/yum.repos.d/pearui.repo &lt;&lt;'REPO'
+[pearui]
+name=PearUI
+baseurl=https://guruswarupa.github.io/PearUI/linux/rpm
+enabled=1
+gpgcheck=0
+REPO
+sudo dnf install pearui</code></pre>
+<h2>Arch</h2>
+<pre><code>sudo tee -a /etc/pacman.conf &lt;&lt;'REPO'
+[pearui]
+SigLevel = Optional TrustAll
+Server = https://guruswarupa.github.io/PearUI/linux/arch
+REPO
+sudo pacman -Syu pearui</code></pre>
+<p>The packages are not signed yet, which is why the commands above skip signature checks.</p>
+</body></html>

@@ -1,0 +1,152 @@
+name: Linux packages
+
+# Push a tag such as linux-v0.2.0 to build PearUI for Debian/Ubuntu (.deb), Fedora (.rpm) and Arch (.pkg.tar.zst),
+# attach the packages to a release, and publish package repositories (apt, dnf, pacman) on GitHub Pages, so that
+# installing and updating is `apt install pearui`, `dnf install pearui` or `pacman -S pearui`.
+# The tag is the only place the version is written: the programs, the packages and the repositories take it from there.
+# (Run manually from the Actions tab to just build the packages and download them.)
+on:
+  push:
+    tags: ['linux-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version for a manual build (e.g. 0.1.0)'
+        required: false
+        default: '0.0.0-dev'
+
+permissions:
+  contents: write
+
+env:
+  # Every package gets the same version, written into each crate so that "Check for Updates" in the app agrees.
+  SET_VERSION: |
+    for f in linux/*/Cargo.toml; do sed -i "0,/^version = \".*\"/s//version = \"$PEARUI_VERSION\"/" "$f"; done
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install the build tools and libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config dpkg-dev \
+            libgtk-4-dev libgtk4-layer-shell-dev libvte-2.91-gtk4-dev libwayland-dev libxkbcommon-dev \
+            libegl-dev libgles-dev libgbm-dev libinput-dev libudev-dev libseat-dev libdrm-dev
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - name: Work out the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; else v="${{ github.event.inputs.version }}"; fi
+          echo "PEARUI_VERSION=$v" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          eval "$SET_VERSION"
+          cd linux && cargo build --release --workspace
+      - name: Package
+        run: sh linux/packaging/debian/build-deb.sh "$PEARUI_VERSION" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: out/*.deb
+
+  rpm:
+    runs-on: ubuntu-latest
+    container: fedora:42
+    steps:
+      - name: Install the build tools and libraries
+        run: |
+          dnf install -y git tar gzip curl rpm-build gcc pkgconf-pkg-config gtk4-devel gtk4-layer-shell-devel vte291-gtk4-devel \
+            wayland-devel libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel mesa-libgbm-devel libinput-devel \
+            libseat-devel libdrm-devel systemd-devel cargo rust
+      - uses: actions/checkout@v4
+      - name: Work out the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; else v="${{ github.event.inputs.version }}"; fi
+          echo "PEARUI_VERSION=$v" >> "$GITHUB_ENV"
+          echo "RPM_VERSION=$(echo "$v" | tr '-' '~')" >> "$GITHUB_ENV"
+      - name: Build the package
+        run: |
+          eval "$SET_VERSION"
+          mkdir -p ~/rpmbuild/SOURCES
+          tar czf ~/rpmbuild/SOURCES/pearui-$RPM_VERSION.tar.gz --exclude=.git --exclude=linux/target \
+            --transform "s,^\./,pearui-$RPM_VERSION/," .
+          rpmbuild -ba --define "pearui_version $RPM_VERSION" linux/packaging/fedora/pearui.spec
+          mkdir -p out && cp ~/rpmbuild/RPMS/*/*.rpm out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: out/*.rpm
+
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install the build tools
+        run: |
+          pacman -Syu --noconfirm base-devel git sudo rust
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
+      - uses: actions/checkout@v4
+      - name: Work out the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; else v="${{ github.event.inputs.version }}"; fi
+          echo "PEARUI_VERSION=$v" >> "$GITHUB_ENV"
+          echo "ARCH_VERSION=$(echo "$v" | tr '-' '_')" >> "$GITHUB_ENV"
+      - name: Build the package
+        run: |
+          eval "$SET_VERSION"
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE/linux/packaging/arch' && PEARUI_VERSION='$ARCH_VERSION' makepkg -sf --noconfirm"
+          mkdir -p out && cp linux/packaging/arch/*.pkg.tar.zst out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: out/*.pkg.tar.zst
+
+  publish:
+    needs: [deb, rpm, arch]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+      - name: Build the package repositories
+        run: |
+          sudo apt-get update && sudo apt-get install -y createrepo-c apt-utils dpkg-dev
+          mkdir -p site/apt site/rpm site/arch
+          cp packages/deb/*.deb site/apt/
+          cp packages/rpm/*.rpm site/rpm/
+          cp packages/arch/*.pkg.tar.zst site/arch/
+          # apt: a flat repository.
+          (cd site/apt && dpkg-scanpackages --multiversion . /dev/null > Packages && gzip -9kf Packages && apt-ftparchive release . > Release)
+          # dnf.
+          createrepo_c site/rpm
+          # pacman.
+          docker run --rm -v "$PWD/site/arch:/repo" archlinux:latest sh -c 'repo-add /repo/pearui.db.tar.gz /repo/*.pkg.tar.zst'
+          cp linux/packaging/site-index.html site/index.html
+      - name: Publish the repositories
+        if: github.ref_type == 'tag'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          destination_dir: linux
+          keep_files: true
+      - name: Attach the packages to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            packages/deb/*.deb
+            packages/rpm/*.rpm
+            packages/arch/*.pkg.tar.zst
+      - name: Keep the packages from a manual run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: repositories
+          path: site

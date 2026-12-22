@@ -4,17 +4,19 @@
 
 # PearUI
 
-### The best of Mac, Linux and Windows, on your Windows PC.
+### The best of Mac, Linux and Windows.
+### On your Windows PC, and now as a desktop of its own on Linux.
 
-The Mac's menu bar, Dock, instant search, All Apps, Control Center and Stage Manager. Linux's keyboard shortcuts, tiling and shell. All of it running on top of the Windows you already have. Free, open source, and fully reversible.
+The Mac's menu bar, Dock, instant search, All Apps, Control Center and Stage Manager. Linux's keyboard shortcuts, desktops and shell. On Windows it runs on top of the system you already have; on Linux it is the whole desktop. Free, open source, and fully reversible on Windows.
 
 [![Latest release](https://img.shields.io/github/v/release/guruswarupa/PearUI?style=flat-square&color=4c8a3c)](https://github.com/guruswarupa/PearUI/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/guruswarupa/PearUI/total?style=flat-square&color=4c8a3c)](https://github.com/guruswarupa/PearUI/releases)
 [![Stars](https://img.shields.io/github/stars/guruswarupa/PearUI?style=flat-square&color=4c8a3c)](https://github.com/guruswarupa/PearUI/stargazers)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c8a3c?style=flat-square)](LICENSE)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4c8a3c?style=flat-square)
+![Linux: Debian, Fedora, Arch](https://img.shields.io/badge/Linux-Debian%20%7C%20Fedora%20%7C%20Arch-4c8a3c?style=flat-square)
 
-[**⬇ Download for Windows**](https://github.com/guruswarupa/PearUI/releases/latest) &nbsp;·&nbsp; [Features](#what-you-get) &nbsp;·&nbsp; [FAQ](#faq) &nbsp;·&nbsp; [Contribute](CONTRIBUTING.md)
+[**⬇ Download for Windows**](https://github.com/guruswarupa/PearUI/releases/latest) &nbsp;·&nbsp; [**Install on Linux**](#linux) &nbsp;·&nbsp; [Features](#what-you-get-on-windows) &nbsp;·&nbsp; [FAQ](#faq) &nbsp;·&nbsp; [Contribute](CONTRIBUTING.md)
 
 <a href="https://apps.microsoft.com/detail/9p3cn5t69jnr?hl=en-US&gl=IN">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg"
@@ -40,18 +42,70 @@ winget install PearUI
 
 ## Why PearUI?
 
-Windows is powerful, but its desktop can feel cluttered. PearUI gives it a calmer, more focused look: one slim bar on top, a Dock at the bottom, one place to search, and one page for all your apps. It takes the look and feel of a Mac and the keyboard-driven, tweak-everything spirit of Linux, and keeps the Windows apps, games and drivers you rely on. It's built for people who like those worlds but need to stay on Windows.
+Desktops can feel cluttered. PearUI gives them a calmer, more focused look: one slim bar on top, a Dock at the bottom, one place to search, and one page for all your apps. It takes the look and feel of a Mac and the keyboard-driven, tweak-everything spirit of Linux. It is built for people who like both worlds.
 
-- **It sits on top of Windows.** Your files, apps, drivers, games and shortcuts all keep working.
-- **No system files are touched.** Turn any piece off in Settings, or uninstall and everything is put back.
-- **Native and light.** A real Windows app, with real blur and rounded corners, not a theme or a web page.
+- **Two editions, one design.** On Windows it sits on top of the system you have; on Linux it is the desktop itself. Same menu bar, Dock, search, Finder and settings.
+- **Windows: nothing is touched.** Your files, apps, drivers and games keep working. Turn any piece off in Settings, or uninstall and everything is put back.
+- **Linux: one package.** It installs everything it needs, and updates arrive with your system's updates.
+- **Native and light.** Real programs with real blur and rounded corners, not a theme or a web page.
 - **Free and open source.** No account, no ads, no telemetry.
 
 > PearUI is an independent project. It is not affiliated with or endorsed by Apple. Mac and macOS are trademarks of Apple Inc.
 
 ---
 
-## What you get
+## Two editions
+
+| | **PearUI for Windows** | **PearUI for Linux** |
+| --- | --- | --- |
+| What it is | An app that gives Windows 10 and 11 a Mac-style desktop | A complete desktop session: its own compositor and shell programs |
+| Built with | C# and WPF, plus a small native helper | Rust: a Smithay Wayland compositor and GTK4 layer-shell programs |
+| Install | Installer, WinGet or Microsoft Store | `apt`, `dnf` or `pacman` from the project's package repositories |
+| Lives in | [`windows/`](windows/) | [`linux/`](linux/) |
+
+## Get started
+
+### Windows
+
+1. Download **`PearUI-Setup`** from the [latest release](https://github.com/guruswarupa/PearUI/releases/latest) and run it. No .NET and no administrator rights needed.
+2. Pick what you'd like set up: start at sign-in, the Mac-style Terminal, Linux commands. The defaults are a good place to start.
+3. PearUI opens a short tour. Press **`Alt` + `Space`** to search, or tap the **Windows key** to see all your apps.
+
+To remove it, uninstall from *Settings → Apps*. The taskbar, Terminal settings, PATH and start-up entries are restored.
+
+### Linux
+
+PearUI installs as one package, `pearui`, for Debian/Ubuntu, Fedora and Arch. It depends on everything the desktop uses (GTK, the compositor's helper `cage`, audio, Wi‑Fi and Bluetooth, fonts, icon themes…), so installing it is all it takes. Updates arrive with the rest of your system's updates.
+
+```sh
+# Debian, Ubuntu
+echo "deb [trusted=yes] https://guruswarupa.github.io/PearUI/linux/apt ./" | sudo tee /etc/apt/sources.list.d/pearui.list
+sudo apt update && sudo apt install pearui
+
+# Fedora
+sudo tee /etc/yum.repos.d/pearui.repo <<'REPO'
+[pearui]
+name=PearUI
+baseurl=https://guruswarupa.github.io/PearUI/linux/rpm
+enabled=1
+gpgcheck=0
+REPO
+sudo dnf install pearui
+
+# Arch
+sudo tee -a /etc/pacman.conf <<'REPO'
+[pearui]
+SigLevel = Optional TrustAll
+Server = https://guruswarupa.github.io/PearUI/linux/arch
+REPO
+sudo pacman -Syu pearui
+```
+
+Then choose **PearUI** at the login screen (or run `pearui-session` from a text console). The packages are also attached to each [release](https://github.com/guruswarupa/PearUI/releases) whose tag starts with `linux-v`. They are not signed yet, which is why the commands skip signature checks. More in [`linux/packaging`](linux/packaging/README.md).
+
+---
+
+## What you get on Windows
 
 ### Menu bar and Dock
 
@@ -209,17 +263,33 @@ Shortcuts work in every app and stay quiet in full-screen games and videos. `Win
 
 ---
 
-## Get started
+## What you get on Linux
 
-1. Download **`PearUI-Setup`** from the [latest release](https://github.com/guruswarupa/PearUI/releases/latest) and run it. No .NET and no administrator rights needed.
-2. Pick what you'd like set up: start at sign-in, the Mac-style Terminal, Linux commands. The defaults are a good place to start.
-3. PearUI opens a short tour. Press **`Alt` + `Space`** to search, or tap the **Windows key** to see all your apps.
+<a id="linux"></a>
 
-To remove it, uninstall from *Settings → Apps*. The taskbar, Terminal settings, PATH and start-up entries are restored.
+The Linux edition has the same design, built again from the ground up as a real desktop.
+
+**The desktop**
+- **Compositor:** `pear-wm`, a Wayland compositor with title bars and traffic lights, rounded windows, window thumbnails, numbered desktops, tiling and the **genie** effect when a window goes into the Dock.
+- **Menu bar:** the pear menu, the active app with its menus, now playing, battery, Wi‑Fi, volume, clipboard, notifications, Control Center and the clock. It can hide until you push the pointer to the top.
+- **Dock:** magnifying icons, window previews and close buttons, a dot for every open window, a **Downloads stack**, drag a file onto the Trash or an app, drag an icon off to remove it, auto-hide, and a click on an icon minimizes or restores its window.
+- **Stage Manager:** push the pointer to the left edge and your other apps slide in as tilted cards. **Hot corners** run an action of your choice.
+- **Notifications** with banners, a history in the bell and **Focus**; **Control Center** with Wi‑Fi, Bluetooth, volume, brightness, dark mode and media.
+- **Keyboard:** the Windows-style shortcuts (`Super` taps open All Apps, `Super` + `1…0` goes to a desktop, `Super` + `Shift` + `1…0` moves a window, `Alt` + `1…0` jumps to a window, `Alt` + `Tab`, `Super` + arrows to tile), and your own in `~/.config/pear/shortcuts`.
+
+**The apps**
+- **Finder:** sidebar with Recents, Applications and Trash, icon and list views, thumbnails, a preview pane, Quick Look, copy and move, drag and drop, compress and extract.
+- **All Apps** with folders, **Search** with quick math, **Terminal** with tabs, history and `info`, **Clipboard history**.
+- **System Settings:** Wi‑Fi, Bluetooth, sound, display, accounts, a **wallpaper gallery** (macOS, Windows and Linux pictures), icon themes, per-app icons and more. **About This PC**, **Force Quit** and a **Welcome tour**.
+- **16 languages**, from the same translation tables as the Windows edition, and light and dark themes with frosted glass.
+
+**Where it stands.** The compositor runs on top of `cage` for now, which is what talks to the screen; a display backend of its own is next. Not built yet on Linux: a lock screen, Mission Control, widgets and the Shelf, and accent colours. See [`linux/PARITY.md`](linux/PARITY.md) for the full comparison with the Windows edition.
 
 ---
 
 ## FAQ
+
+### Windows
 
 **How do I update?**
 PearUI checks for a new release a few times a day and offers to update with one click: it downloads the installer from this project's GitHub releases, verifies it, installs it and restarts. Your settings are kept. You can also use **Settings → About → Check for Updates**, or turn automatic checks off there.
@@ -242,12 +312,26 @@ Yes, on Windows 10 and 11. Some visual effects look best on Windows 11.
 **Can I make every app translucent?**
 Most classic Windows apps, yes. Apps built on Chrome-style engines (Chrome, Edge, VS Code, Discord…) and Store apps can't be made see-through from outside, so they stay solid.
 
-### Known limitations
+### Known limitations on Windows
 
 - Windows apps don't publish their menus, so File / Edit / View send the usual shortcuts instead of showing the app's own menu items.
 - Three- and four-finger gestures belong to Windows. Set one to `Alt` + `F1` in *Settings → Bluetooth & devices → Touchpad* to open All Apps.
 - Brightness only works on built-in laptop displays.
 - Stage Manager works on the main display only.
+
+### Linux
+
+**How do I update?**
+With your package manager: `sudo apt upgrade`, `sudo dnf upgrade` or `sudo pacman -Syu`. **Settings → Software Update** and the pear menu's **Check for Updates** also tell you when a new Linux release is out.
+
+**Which distributions?**
+The packages are built on Debian 13 (trixie), Fedora 42 and current Arch, so they need those or newer (for Ubuntu, a release with a new enough glibc and GTK 4, such as 25.04). Packages for other distributions are welcome.
+
+**Does it work in a virtual machine?**
+Yes. Put `PEARUI_SOFTWARE_RENDERING=1` in `~/.config/pear/session.env` if the machine has no GPU driver.
+
+**Can I use it next to GNOME or KDE?**
+Yes. Installing it adds a **PearUI** entry to the login screen's session list and changes nothing else.
 
 ---
 
@@ -257,8 +341,19 @@ PearUI is young and moving quickly, and help is very welcome.
 
 - ⭐ **Star the repo** to help others find it.
 - 🐛 **Report a bug** or 💡 **suggest an idea** through [Issues](https://github.com/guruswarupa/PearUI/issues/new/choose).
-- 🛠 **Send a pull request.** Start with [CONTRIBUTING.md](CONTRIBUTING.md), which covers building, the project layout and how to submit changes.
+- 🛠 **Send a pull request.** Start with [CONTRIBUTING.md](CONTRIBUTING.md), which covers building, the project layout and how to submit changes. Windows code lives in `windows/`, Linux code in `linux/`.
 - 📣 **Tell a friend** who wishes Windows looked a little calmer.
+
+### Building from source
+
+```sh
+# Windows: see CONTRIBUTING.md (the .NET SDK, then dotnet build windows/src/PearUI)
+
+# Linux (Rust 1.85 or newer, GTK 4.12 or newer, gtk4-layer-shell and VTE for GTK4 with their headers)
+cd linux
+cargo build --release --workspace
+sh packaging/stage.sh /tmp/pearui-root     # the same file layout the packages use
+```
 
 ### Star history
 

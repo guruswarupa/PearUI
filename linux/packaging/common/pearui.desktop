@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=PearUI
+Comment=A calm desktop with a menu bar and a Dock
+Exec=/usr/bin/pearui-session
+TryExec=/usr/bin/pearui-session
+Type=Application
+DesktopNames=PearUI

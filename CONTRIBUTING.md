@@ -20,14 +20,14 @@ You need Windows 10 or 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/dow
 ```powershell
 git clone https://github.com/guruswarupa/PearUI.git
 cd PearUI
-dotnet build src\PearUI\PearUI.csproj
+dotnet build windows\src\PearUI\PearUI.csproj
 ```
 
 Run the build output directly:
 
 ```powershell
-src\PearUI\bin\Debug\net10.0-windows10.0.22621.0\PearUI.exe           # start (start it again to open Settings)
-src\PearUI\bin\Debug\net10.0-windows10.0.22621.0\PearUI.exe --quit    # stop the running copy cleanly
+windows\src\PearUI\bin\Debug\net10.0-windows10.0.22621.0\PearUI.exe           # start (start it again to open Settings)
+windows\src\PearUI\bin\Debug\net10.0-windows10.0.22621.0\PearUI.exe --quit    # stop the running copy cleanly
 ```
 
 Only one copy of PearUI runs at a time, so quit an installed copy first. Closing PearUI (tray icon → Quit, or `--quit`) brings back the Windows taskbar. If a debug session crashes, run `PearUI.exe --restore-taskbar`.
@@ -42,10 +42,13 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall   # remove it 
 ## Project layout
 
 ```
-installer/          PearUI.iss (Inno Setup), configure.ps1 (Terminal, Linux commands, first-run setup, uninstall), build-installer.ps1
+windows/            the Windows app: everything below, except .github/ and docs/
+linux/              the Linux desktop (Rust: pear-wm compositor, bar, Dock, Settings, terminal...)
+
+windows/installer/  PearUI.iss (Inno Setup), configure.ps1 (Terminal, Linux commands, first-run setup, uninstall), build-installer.ps1
 .github/            issue and pull request templates, release workflow
 docs/               icon and screenshots used by the README
-src/PearUI/
+windows/src/PearUI/
   App.xaml(.cs)     start-up, single instance, tray icon, hotkeys, live settings, clean shutdown
   Core/             settings, window tracking, app catalog, system status, start-up task, taskbar, Terminal setup, performance tweaks
   Native/           Win32 interop: AppBar, blur, shell icons, Core Audio, hotkeys, file operations
@@ -90,7 +93,7 @@ The tag is the only place the version number is written. The app (Settings → A
 To build the installer locally, install Inno Setup (`winget install JRSoftware.InnoSetup`) and run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1                  # uses the newest git tag, e.g. dist\PearUI-Setup-1.3.0.exe
+powershell -ExecutionPolicy Bypass -File windows\installer\build-installer.ps1                  # uses the newest git tag, e.g. windows\dist\PearUI-Setup-1.3.0.exe
 ```
 
 The installer is self-contained (no .NET needed on the user's PC) and pre-compiled for a quick start. To code-sign a release, sign `dist\publish\PearUI.exe` and the installer with `signtool`.
