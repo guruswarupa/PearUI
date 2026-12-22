@@ -1,0 +1,11 @@
+[package]
+name = "pear-genie"
+version = "0.1.0"
+edition = "2024"
+description = "PearUI for Linux: the genie effect for minimizing and restoring windows"
+license = "MIT"
+
+[dependencies]
+pear-core = { path = "../pear-core" }
+gtk4 = { version = "0.10", features = ["v4_12"] }
+gtk4-layer-shell = "0.7"

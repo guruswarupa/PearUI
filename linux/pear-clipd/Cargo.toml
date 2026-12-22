@@ -1,0 +1,9 @@
+[package]
+name = "pear-clipd"
+version = "0.1.0"
+edition = "2024"
+description = "PearUI for Linux: records clipboard history"
+license = "MIT"
+
+[dependencies]
+pear-core = { path = "../pear-core" }

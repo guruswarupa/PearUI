@@ -1,0 +1,526 @@
+//! Shared configuration for the PearUI desktop programs.
+//!
+//! Config lives in `$XDG_CONFIG_HOME/pear/config` (usually `~/.config/pear/config`), one
+//! `key = value` per line, `#` for comments:
+//!
+//! ```text
+//! wallpaper = /home/me/Pictures/wall.jpg
+//! dock = org.pearui.terminal.desktop, firefox.desktop, org.gnome.Nautilus.desktop
+//! ```
+
+pub mod calc;
+pub mod sysinfo;
+pub mod clipboard;
+pub mod loc;
+pub mod folders;
+pub mod ical;
+
+use std::path::{Path, PathBuf};
+
+/// Dock apps used when the config does not say otherwise. Entries that are not installed are skipped.
+const DEFAULT_DOCK: &[&str] = &[
+    "org.pearui.terminal.desktop",
+    "org.mozilla.firefox.desktop",
+    "firefox.desktop",
+    "chromium.desktop",
+    "org.gnome.Nautilus.desktop",
+    "thunar.desktop",
+    "org.gnome.TextEditor.desktop",
+    "code.desktop",
+];
+
+/// The theme choice in Settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Theme {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Theme::System => "system",
+            Theme::Light => "light",
+            Theme::Dark => "dark",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Theme> {
+        match text.to_ascii_lowercase().as_str() {
+            "system" | "auto" => Some(Theme::System),
+            "light" => Some(Theme::Light),
+            "dark" => Some(Theme::Dark),
+            _ => None,
+        }
+    }
+
+    /// Whether the desktop should be drawn dark: Light and Dark are explicit; System asks the
+    /// desktop (`color-scheme`), and falls back to dark, PearUI's native look.
+    pub fn is_dark(self) -> bool {
+        match self {
+            Theme::Light => false,
+            Theme::Dark => true,
+            Theme::System => system_prefers_dark().unwrap_or(true),
+        }
+    }
+}
+
+/// The desktop-wide dark/light preference, if something on this machine states one.
+pub fn system_prefers_dark() -> Option<bool> {
+    let out = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "color-scheme"]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    if text.contains("prefer-dark") {
+        Some(true)
+    } else if text.contains("prefer-light") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Everything the user can change. Defaults match the Windows PearUI's defaults.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Config {
+    pub theme: Theme,
+    pub wallpaper: Option<PathBuf>,
+    /// The icon theme PearUI's programs use (a folder name under an icons directory); empty means automatic.
+    pub icon_theme: String,
+    /// Pictures chosen for single apps (desktop id -> image file), from Choose Icon or macOSicons.
+    pub app_icons: std::collections::BTreeMap<String, PathBuf>,
+    /// The person's own macOSicons.com API key (free; nothing is bundled or shared).
+    pub macicons_key: String,
+    pub dock: Vec<String>,
+
+    // Menu bar
+    pub clock_seconds: bool,
+    pub clock_date: bool,
+    pub clock_24h: bool,
+    pub clock_centered: bool,
+    pub battery_percent: bool,
+    pub show_brightness: bool,
+    pub show_notifications: bool,
+    pub show_clipboard: bool,
+    /// Slide the menu bar away until the pointer reaches the top edge.
+    pub bar_autohide: bool,
+    /// Record what you copy (the clipboard manager); images are kept only if `clipboard_images` is also on.
+    pub clipboard_history: bool,
+    pub clipboard_images: bool,
+
+    // Terminal
+    /// How opaque the terminal window is (0.5 .. 1.0); lower lets the wallpaper show through.
+    pub terminal_opacity: f64,
+    /// The shell new tabs start (a name such as `zsh` or a path); empty means your login shell.
+    pub terminal_shell: String,
+
+    // Dock
+    pub dock_icon_size: f64,
+    pub dock_magnification: bool,
+    pub dock_magnified_size: f64,
+    pub dock_corner_radius: f64,
+    pub dock_show_all_apps: bool,
+    /// A dot under each app that has a window open.
+    pub dock_running_dots: bool,
+    /// Slide the Dock away until the pointer reaches the bottom edge of the screen.
+    pub dock_autohide: bool,
+
+    // Desktop
+    /// One app on stage at a time; the others wait in a strip at the left edge.
+    pub stage_manager: bool,
+    /// What pushing the pointer into each corner does: top left, top right, bottom left, bottom right.
+    pub hot_corners: [String; 4],
+
+    // Notifications and Focus
+    /// Show notification banners at all.
+    pub notification_banners: bool,
+    /// Focus (do not disturb): banners stay away, notifications still collect in the bell.
+    pub focus_mode: bool,
+    /// When Focus ends by itself (seconds since 1970); 0 means it stays on until turned off.
+    pub focus_until: i64,
+
+    /// The language of PearUI's own text: a code such as `fr`, or `System` to follow the desktop.
+    pub language: String,
+    /// The Welcome tour has been through (it opens by itself the first time).
+    pub welcome_done: bool,
+}
+
+/// What a hot corner can do (the first entry is "nothing").
+pub const CORNER_ACTIONS: [&str; 8] = ["None", "All Apps", "Desktop", "Search", "Terminal", "Notification Center", "Control Center", "Stage Manager"];
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            theme: Theme::System,
+            wallpaper: None,
+            icon_theme: String::new(),
+            app_icons: Default::default(),
+            macicons_key: String::new(),
+            dock: DEFAULT_DOCK.iter().map(|s| s.to_string()).collect(),
+            clock_seconds: false,
+            clock_date: true,
+            clock_24h: false,
+            clock_centered: false,
+            battery_percent: true,
+            show_brightness: true,
+            show_notifications: true,
+            show_clipboard: true,
+            bar_autohide: false,
+            clipboard_history: true,
+            clipboard_images: false,
+            terminal_opacity: 0.86,
+            terminal_shell: String::new(),
+            dock_icon_size: 48.0,
+            dock_magnification: true,
+            dock_magnified_size: 80.0,
+            dock_corner_radius: 18.0,
+            dock_show_all_apps: true,
+            dock_running_dots: true,
+            dock_autohide: false,
+            stage_manager: false,
+            hot_corners: ["None".into(), "None".into(), "None".into(), "None".into()],
+            notification_banners: true,
+            focus_mode: false,
+            focus_until: 0,
+            language: "System".into(),
+            welcome_done: false,
+        }
+    }
+}
+
+impl Config {
+    /// Whether Focus is on right now (turned on, and not past its end time).
+    pub fn focus_active(&self) -> bool {
+        if !self.focus_mode {
+            return false;
+        }
+        if self.focus_until == 0 {
+            return true;
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        now < self.focus_until
+    }
+
+    pub fn path() -> PathBuf {
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .unwrap_or_else(|| PathBuf::from("."));
+        base.join("pear").join("config")
+    }
+
+    pub fn load() -> Self {
+        let text = std::fs::read_to_string(Self::path()).unwrap_or_default();
+        Self::parse(&text)
+    }
+
+    pub fn parse(text: &str) -> Self {
+        let mut c = Config::default();
+        let flag = |v: &str, default: bool| match v {
+            "true" | "yes" | "on" | "1" => true,
+            "false" | "no" | "off" | "0" => false,
+            _ => default,
+        };
+        let number = |v: &str, default: f64, lo: f64, hi: f64| v.parse::<f64>().map(|n| n.clamp(lo, hi)).unwrap_or(default);
+        let mut dock_set = false;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else { continue };
+            let value = value.trim();
+            match key.trim() {
+                "theme" => c.theme = Theme::parse(value).unwrap_or(c.theme),
+                "wallpaper" if !value.is_empty() => c.wallpaper = Some(expand_home(value)),
+                "icon_theme" => c.icon_theme = value.trim().to_string(),
+                "macicons_key" => c.macicons_key = value.trim().to_string(),
+                k if k.starts_with("appicon.") && !value.is_empty() => {
+                    c.app_icons.insert(k["appicon.".len()..].to_string(), expand_home(value));
+                }
+                "dock" => {
+                    c.dock = value.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect();
+                    dock_set = true;
+                }
+                "clock_seconds" => c.clock_seconds = flag(value, c.clock_seconds),
+                "clock_date" => c.clock_date = flag(value, c.clock_date),
+                "clock_24h" => c.clock_24h = flag(value, c.clock_24h),
+                "clock_centered" => c.clock_centered = flag(value, c.clock_centered),
+                "battery_percent" => c.battery_percent = flag(value, c.battery_percent),
+                "show_brightness" => c.show_brightness = flag(value, c.show_brightness),
+                "show_notifications" => c.show_notifications = flag(value, c.show_notifications),
+                "show_clipboard" => c.show_clipboard = flag(value, c.show_clipboard),
+                "bar_autohide" => c.bar_autohide = flag(value, c.bar_autohide),
+                "clipboard_history" => c.clipboard_history = flag(value, c.clipboard_history),
+                "clipboard_images" => c.clipboard_images = flag(value, c.clipboard_images),
+                "terminal_opacity" => c.terminal_opacity = number(value, c.terminal_opacity, 0.5, 1.0),
+                "terminal_shell" => c.terminal_shell = value.trim().to_string(),
+                "dock_icon_size" => c.dock_icon_size = number(value, c.dock_icon_size, 24.0, 128.0),
+                "dock_magnification" => c.dock_magnification = flag(value, c.dock_magnification),
+                "dock_magnified_size" => c.dock_magnified_size = number(value, c.dock_magnified_size, 24.0, 160.0),
+                "dock_corner_radius" => c.dock_corner_radius = number(value, c.dock_corner_radius, 0.0, 40.0),
+                "dock_show_all_apps" => c.dock_show_all_apps = flag(value, c.dock_show_all_apps),
+                "dock_running_dots" => c.dock_running_dots = flag(value, c.dock_running_dots),
+                "dock_autohide" => c.dock_autohide = flag(value, c.dock_autohide),
+                "stage_manager" => c.stage_manager = flag(value, c.stage_manager),
+                "notification_banners" => c.notification_banners = flag(value, c.notification_banners),
+                "focus_mode" => c.focus_mode = flag(value, c.focus_mode),
+                "focus_until" => c.focus_until = value.parse().unwrap_or(0),
+                "language" => c.language = value.to_string(),
+                "welcome_done" => c.welcome_done = flag(value, c.welcome_done),
+                k @ ("hot_corner_tl" | "hot_corner_tr" | "hot_corner_bl" | "hot_corner_br") => {
+                    let at = ["hot_corner_tl", "hot_corner_tr", "hot_corner_bl", "hot_corner_br"].iter().position(|n| *n == k).unwrap_or(0);
+                    if CORNER_ACTIONS.contains(&value) {
+                        c.hot_corners[at] = value.to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !dock_set || c.dock.is_empty() {
+            c.dock = DEFAULT_DOCK.iter().map(|s| s.to_string()).collect();
+        }
+        // Magnified icons are never smaller than resting ones.
+        c.dock_magnified_size = c.dock_magnified_size.max(c.dock_icon_size);
+        c
+    }
+
+    /// Renders the config file text (every key, so the file documents the options).
+    pub fn to_text(&self) -> String {
+        let b = |v: bool| if v { "true" } else { "false" };
+        let mut t = String::from("# PearUI configuration. Edited by Settings; safe to edit by hand.\n");
+        t.push_str(&format!("theme = {}\n", self.theme.as_str()));
+        if let Some(w) = &self.wallpaper {
+            t.push_str(&format!("wallpaper = {}\n", w.display()));
+        }
+        t.push_str(&format!("icon_theme = {}\n", self.icon_theme));
+        if !self.macicons_key.is_empty() {
+            t.push_str(&format!("macicons_key = {}\n", self.macicons_key));
+        }
+        for (id, file) in &self.app_icons {
+            t.push_str(&format!("appicon.{id} = {}\n", file.display()));
+        }
+        t.push_str(&format!("dock = {}\n\n", self.dock.join(", ")));
+        t.push_str(&format!("clock_seconds = {}\nclock_date = {}\nclock_24h = {}\nclock_centered = {}\n", b(self.clock_seconds), b(self.clock_date), b(self.clock_24h), b(self.clock_centered)));
+        t.push_str(&format!("battery_percent = {}\nshow_brightness = {}\nshow_notifications = {}\nshow_clipboard = {}\nbar_autohide = {}\n\n", b(self.battery_percent), b(self.show_brightness), b(self.show_notifications), b(self.show_clipboard), b(self.bar_autohide)));
+        t.push_str(&format!("clipboard_history = {}\nclipboard_images = {}\n\n", b(self.clipboard_history), b(self.clipboard_images)));
+        t.push_str(&format!("terminal_opacity = {}\nterminal_shell = {}\n\n", self.terminal_opacity, self.terminal_shell));
+        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
+        t
+    }
+
+    pub fn save(&self) -> std::io::Result<()> {
+        let path = Self::path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Write then rename, so a program reloading the file never reads half of it.
+        let tmp = path.with_extension("tmp");
+        std::fs::write(&tmp, self.to_text())?;
+        std::fs::rename(tmp, path)
+    }
+}
+
+/// Holds an exclusive lock for as long as the returned file is alive, so a program can refuse to
+/// run twice (a second bar, a second Dock). `None` means another copy already runs.
+pub fn single_instance(name: &str) -> Option<std::fs::File> {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let file = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(dir.join(format!("pear-{name}.lock"))).ok()?;
+    file.try_lock().ok().map(|_| file)
+}
+
+/// For programs that open and close with the same shortcut (search, All Apps): the first run takes
+/// the lock and returns it; running again while it is open asks the first copy to quit and returns
+/// `None`, so the shortcut toggles.
+pub fn toggle_instance(name: &str) -> Option<std::fs::File> {
+    use std::io::{Read, Seek, Write};
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let path = dir.join(format!("pear-{name}.toggle"));
+    let mut file = std::fs::OpenOptions::new().create(true).read(true).write(true).truncate(false).open(&path).ok()?;
+    if file.try_lock().is_ok() {
+        let _ = file.set_len(0);
+        let _ = file.rewind();
+        let _ = write!(file, "{}", std::process::id());
+        return Some(file);
+    }
+    // Someone holds it: read their process id and ask them to quit.
+    let mut pid = String::new();
+    let _ = file.read_to_string(&mut pid);
+    if let Ok(pid) = pid.trim().parse::<u32>() {
+        let _ = std::process::Command::new("kill").arg(pid.to_string()).status();
+    }
+    None
+}
+
+/// What the About pages show about the machine.
+pub struct SystemInfo {
+    pub os: String,
+    pub kernel: String,
+    pub memory: String,
+}
+
+pub fn system_info() -> SystemInfo {
+    let os = std::fs::read_to_string("/etc/os-release")
+        .ok()
+        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=").map(|v| v.trim_matches('"').to_string())))
+        .unwrap_or_else(|| "Linux".into());
+    let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default().trim().to_string();
+    let memory = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("MemTotal:").map(|v| v.trim().to_string())))
+        .and_then(|kb| kb.trim_end_matches("kB").trim().parse::<f64>().ok())
+        .map(|kb| format!("{:.1} GB", kb / 1024.0 / 1024.0))
+        .unwrap_or_else(|| "unknown".into());
+    SystemInfo { os, kernel, memory }
+}
+
+/// Finds a bundled asset (icon, font) by its path under `assets/`, e.g. `icons/bin.png`.
+///
+/// Looked up, in order: `$PEAR_ASSETS`, `assets/` next to the source tree (development builds run from
+/// `target/debug`), then the system install locations.
+pub fn asset(relative: impl AsRef<Path>) -> Option<PathBuf> {
+    let relative = relative.as_ref();
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = std::env::var_os("PEAR_ASSETS") {
+        roots.push(PathBuf::from(dir));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for up in 0..4 {
+            if let Some(dir) = exe.ancestors().nth(up + 1) {
+                roots.push(dir.join("assets"));
+            }
+        }
+    }
+    roots.push(PathBuf::from("/usr/local/share/pearui/assets"));
+    roots.push(PathBuf::from("/usr/share/pearui/assets"));
+    roots.into_iter().map(|r| r.join(relative)).find(|p| p.exists())
+}
+
+/// Starts another PearUI program (`pear-launcher`, ...) from next to the running executable,
+/// falling back to `$PATH`. Failures are logged, never fatal.
+pub fn spawn_sibling(name: &str) {
+    let sibling = std::env::current_exe().ok().map(|exe| exe.with_file_name(name)).filter(|p| p.exists());
+    let program = sibling.unwrap_or_else(|| PathBuf::from(name));
+    if let Err(e) = std::process::Command::new(&program).spawn() {
+        eprintln!("pear: could not start {}: {e}", program.display());
+    }
+}
+
+/// Like [`spawn_sibling`], with arguments.
+pub fn spawn_sibling_with(name: &str, args: &[&str]) {
+    let sibling = std::env::current_exe().ok().map(|exe| exe.with_file_name(name)).filter(|p| p.exists());
+    let program = sibling.unwrap_or_else(|| PathBuf::from(name));
+    if let Err(e) = std::process::Command::new(&program).args(args).spawn() {
+        eprintln!("pear: could not start {}: {e}", program.display());
+    }
+}
+
+fn expand_home(value: &str) -> PathBuf {
+    match (value.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        _ => PathBuf::from(value),
+    }
+}
+
+/// Icon themes installed on this computer: the folders under the usual icons directories that hold icons
+/// (an `index.theme` listing directories), without the fallback `hicolor` and cursor-only themes. Sorted by name.
+pub fn icon_themes() -> Vec<String> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let roots = [PathBuf::from("/usr/share/icons"), PathBuf::from("/usr/local/share/icons"), home.join(".local/share/icons"), home.join(".icons")];
+    let mut names: Vec<String> = Vec::new();
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(&root) else { continue };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Ok(index) = std::fs::read_to_string(e.path().join("index.theme")) else { continue };
+            if name == "hicolor" || name == "default" || !index.lines().any(|l| l.trim_start().starts_with("Directories=")) {
+                continue;
+            }
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    names.sort_by_key(|n| n.to_lowercase());
+    names
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_keys_and_ignores_comments() {
+        let c = Config::parse("# hi\nwallpaper = /a/b.jpg\ndock = a.desktop, b.desktop ,\nbogus\n");
+        assert_eq!(c.wallpaper.unwrap().to_str().unwrap(), "/a/b.jpg");
+        assert_eq!(c.dock, vec!["a.desktop", "b.desktop"]);
+    }
+
+    #[test]
+    fn empty_config_gets_defaults() {
+        let c = Config::parse("");
+        assert_eq!(c, Config::default());
+        assert!(c.wallpaper.is_none());
+        assert!(c.dock.iter().any(|d| d == "org.pearui.terminal.desktop"));
+    }
+
+    #[test]
+    fn round_trips_through_text() {
+        let mut c = Config::default();
+        c.wallpaper = Some(PathBuf::from("/a/b.jpg"));
+        c.icon_theme = "WhiteSur".into();
+        c.dock = vec!["x.desktop".into(), "y.desktop".into()];
+        c.clock_seconds = true;
+        c.clock_centered = true;
+        c.clipboard_history = false;
+        c.clipboard_images = true;
+        c.terminal_opacity = 0.7;
+        c.terminal_shell = "zsh".into();
+        c.dock_icon_size = 64.0;
+        c.dock_magnified_size = 100.0;
+        assert_eq!(Config::parse(&c.to_text()), c);
+    }
+
+    #[test]
+    fn numbers_are_clamped_and_magnified_not_smaller_than_resting() {
+        let c = Config::parse("dock_icon_size = 500\ndock_magnified_size = 10\n");
+        assert_eq!(c.dock_icon_size, 128.0);
+        assert!(c.dock_magnified_size >= c.dock_icon_size);
+    }
+
+    #[test]
+    fn save_writes_a_file_that_loads_back() {
+        let dir = std::env::temp_dir().join(format!("pear-test-{}", std::process::id()));
+        // SAFETY: this is the only test that touches the environment.
+        unsafe { std::env::set_var("XDG_CONFIG_HOME", &dir) };
+        let mut c = Config::default();
+        c.clock_24h = true;
+        c.dock_corner_radius = 7.0;
+        c.save().expect("save");
+        assert_eq!(Config::load(), c);
+        assert!(!dir.join("pear").join("config.tmp").exists(), "temp file is renamed away");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn theme_parses_and_explicit_choices_are_not_system_dependent() {
+        assert_eq!(Config::parse("theme = Light").theme, Theme::Light);
+        assert_eq!(Config::parse("theme = dark").theme, Theme::Dark);
+        assert_eq!(Config::parse("theme = purple").theme, Theme::System, "unknown names keep the default");
+        assert!(!Theme::Light.is_dark());
+        assert!(Theme::Dark.is_dark());
+        let mut c = Config::default();
+        c.theme = Theme::Light;
+        assert_eq!(Config::parse(&c.to_text()).theme, Theme::Light);
+    }
+
+    #[test]
+    fn bad_values_fall_back_to_defaults() {
+        let c = Config::parse("clock_seconds = maybe\ndock_icon_size = big\n");
+        assert_eq!(c.clock_seconds, Config::default().clock_seconds);
+        assert_eq!(c.dock_icon_size, 48.0);
+    }
+}

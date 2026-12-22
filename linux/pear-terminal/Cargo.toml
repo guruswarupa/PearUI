@@ -1,0 +1,12 @@
+[package]
+name = "pear-terminal"
+version = "0.1.0"
+edition = "2024"
+description = "PearUI for Linux: the terminal, with tabs, command history, shell choice and the info command"
+license = "MIT"
+
+[dependencies]
+pear-core = { path = "../pear-core" }
+pear-ui = { path = "../pear-ui" }
+gtk4 = { version = "0.10", features = ["v4_12"] }
+vte4 = "0.9"
