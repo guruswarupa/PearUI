@@ -21,7 +21,34 @@ namespace PearUI.Shell;
 public static class NetworkMenus
 {
     // ===================== Wi‑Fi =====================
-    private sealed record WifiNet(string Ssid, int Bars, bool Secured, bool Connected, WiFiAvailableNetwork Raw);
+    internal sealed record WifiNet(string Ssid, int Bars, bool Secured, bool Connected, WiFiAvailableNetwork Raw);
+    internal sealed record WifiSnapshot(bool RadioOn, WiFiAdapter Adapter, string ConnectedSsid, List<WifiNet> Networks);
+
+    internal static async Task<WifiSnapshot> ListWifiAsync()
+    {
+        if (await SystemStatus.GetRadioStateAsync(RadioKind.WiFi) != true)
+            return new WifiSnapshot(false, null, null, new List<WifiNet>());
+
+        var adapter = await GetWifiAdapterAsync();
+        if (adapter == null)
+            return new WifiSnapshot(true, null, null, new List<WifiNet>());
+
+        string connected = null;
+        try { connected = (await adapter.NetworkAdapter.GetConnectedProfileAsync())?.WlanConnectionProfileDetails?.GetConnectedSsid(); }
+        catch { }
+
+        var nets = adapter.NetworkReport.AvailableNetworks
+            .Where(n => !string.IsNullOrWhiteSpace(n.Ssid))
+            .GroupBy(n => n.Ssid)
+            .Select(g => g.OrderByDescending(n => n.SignalBars).First())
+            .Select(n => new WifiNet(n.Ssid, n.SignalBars,
+                n.SecuritySettings.NetworkAuthenticationType != NetworkAuthenticationType.Open80211,
+                n.Ssid == connected, n))
+            .OrderByDescending(n => n.Connected).ThenByDescending(n => n.Bars).ThenBy(n => n.Ssid)
+            .Take(18).ToList();
+
+        return new WifiSnapshot(true, adapter, connected, nets);
+    }
 
     private static async Task<WiFiAdapter> GetWifiAdapterAsync()
     {
@@ -103,9 +130,9 @@ public static class NetworkMenus
         new GlassMenu(entries).ShowAt(x, y);
     }
 
-    private static string SignalGlyph(int bars) => new string("▂▄▆█".Take(Math.Clamp(bars, 1, 4)).ToArray());
+    internal static string SignalGlyph(int bars) => new string("▂▄▆█".Take(Math.Clamp(bars, 1, 4)).ToArray());
 
-    private static async Task ConnectWifiAsync(WiFiAdapter adapter, WifiNet net)
+    internal static async Task ConnectWifiAsync(WiFiAdapter adapter, WifiNet net)
     {
         try
         {
@@ -134,9 +161,9 @@ public static class NetworkMenus
     }
 
     // ===================== Bluetooth =====================
-    private sealed record BtDevice(string Id, string Name, bool Connected);
+    internal sealed record BtDevice(string Id, string Name, bool Connected);
 
-    private static async Task<List<BtDevice>> ListBluetoothAsync()
+    internal static async Task<List<BtDevice>> ListBluetoothAsync()
     {
         var list = new List<BtDevice>();
         var infos = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
@@ -176,7 +203,7 @@ public static class NetworkMenus
         new GlassMenu(entries).ShowAt(x, y);
     }
 
-    private static async Task SetBluetoothConnectedAsync(BtDevice dev, bool connect)
+    internal static async Task<bool> SetBluetoothConnectedAsync(BtDevice dev, bool connect)
     {
         bool ok = false;
         try
@@ -190,6 +217,7 @@ public static class NetworkMenus
                     ? Loc.F("Couldn't connect to “{0}”. Make sure it's turned on and in range.", dev.Name)
                     : $"Couldn't disconnect “{dev.Name}”.",
                 "PearUI", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return ok;
     }
 }
 

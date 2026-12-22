@@ -150,11 +150,64 @@
             <Setter Property="Opacity" Value="0.6"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
+
+        <!-- Small chevron button at the right edge of Wi-Fi / Bluetooth rows to drill into the sub-panel. -->
+        <Style x:Key="RowChevron" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Opacity" Value="0.55"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Hover}"/>
+                                <Setter Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Compact macOS-style pill toggle for sub-panel headers. -->
+        <Style x:Key="PillSwitch" TargetType="ToggleButton">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Track" CornerRadius="10" Background="{DynamicResource Brush.TileIcon}">
+                            <Ellipse x:Name="Knob" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="2,0,0,0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brush.Accent}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Border Padding="14" TextElement.Foreground="{DynamicResource Brush.Text}">
         <!-- The panel itself is frosted glass (the outer box); the cards sit on it. -->
-        <StackPanel>
+        <Grid>
+        <StackPanel x:Name="MainPanel">
 
             <!-- ============ Top: connections | Focus and two square tiles ============ -->
             <Grid Margin="0,0,0,8">
@@ -166,20 +219,38 @@
 
                 <Border Style="{StaticResource Card}" Padding="10,8">
                     <StackPanel VerticalAlignment="Center">
-                        <ToggleButton x:Name="WifiToggle" Style="{StaticResource RowToggle}" Tag="&#xE701;" Click="Wifi_Click"
-                                      ToolTip="Turn Wi‑Fi on or off (right-click to choose network)">
-                            <StackPanel>
-                                <TextBlock Text="Wi‑Fi" Style="{StaticResource TileTitle}"/>
-                                <TextBlock x:Name="WifiName" Text="…" Style="{StaticResource TileSub}"/>
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton x:Name="BluetoothToggle" Style="{StaticResource RowToggle}" Tag="&#xE702;" Click="Bluetooth_Click"
-                                      ToolTip="Turn Bluetooth on or off (right-click for devices)">
-                            <StackPanel>
-                                <TextBlock Text="Bluetooth" Style="{StaticResource TileTitle}"/>
-                                <TextBlock x:Name="BluetoothSub" Text="…" Style="{StaticResource TileSub}"/>
-                            </StackPanel>
-                        </ToggleButton>
+                        <Grid x:Name="WifiRow">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="WifiToggle" Style="{StaticResource RowToggle}" Tag="&#xE701;" Click="Wifi_Click"
+                                          ToolTip="Turn Wi‑Fi on or off (right-click to choose network)">
+                                <StackPanel>
+                                    <TextBlock Text="Wi‑Fi" Style="{StaticResource TileTitle}"/>
+                                    <TextBlock x:Name="WifiName" Text="…" Style="{StaticResource TileSub}"/>
+                                </StackPanel>
+                            </ToggleButton>
+                            <Button Grid.Column="1" Style="{StaticResource RowChevron}" Click="WifiDetail_Click" ToolTip="Choose Wi‑Fi network">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="10"/>
+                            </Button>
+                        </Grid>
+                        <Grid x:Name="BluetoothRow">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="BluetoothToggle" Style="{StaticResource RowToggle}" Tag="&#xE702;" Click="Bluetooth_Click"
+                                          ToolTip="Turn Bluetooth on or off (right-click for devices)">
+                                <StackPanel>
+                                    <TextBlock Text="Bluetooth" Style="{StaticResource TileTitle}"/>
+                                    <TextBlock x:Name="BluetoothSub" Text="…" Style="{StaticResource TileSub}"/>
+                                </StackPanel>
+                            </ToggleButton>
+                            <Button Grid.Column="1" Style="{StaticResource RowChevron}" Click="BluetoothDetail_Click" ToolTip="Bluetooth devices">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="10"/>
+                            </Button>
+                        </Grid>
                         <ToggleButton x:Name="DarkToggle" Style="{StaticResource RowToggle}" Tag="&#xE790;" Click="Dark_Click" ToolTip="Dark Mode">
                             <StackPanel>
                                 <TextBlock Text="Dark Mode" Style="{StaticResource TileTitle}"/>
@@ -307,5 +378,37 @@
                 <TextBlock x:Name="QuickEdit" Text="Edit Controls" FontSize="11" FontWeight="SemiBold"/>
             </Border>
         </StackPanel>
+
+        <!-- ============ Sub-panel: Wi-Fi networks / Bluetooth devices ============ -->
+        <Border x:Name="DetailPanel" Style="{StaticResource Card}" Padding="12,10" Visibility="Collapsed">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource RowChevron}" Width="26" Height="26" Opacity="0.8" Click="DetailBack_Click" ToolTip="Back">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="11"/>
+                    </Button>
+                    <TextBlock x:Name="DetailTitle" Grid.Column="1" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    <ToggleButton x:Name="DetailToggle" Grid.Column="2" Style="{StaticResource PillSwitch}" VerticalAlignment="Center" Click="DetailToggle_Click"/>
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource Brush.Separator}" Opacity="0.28" Margin="0,0,0,6"/>
+
+                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="DetailList"/>
+                </ScrollViewer>
+
+                <Border Height="1" Background="{DynamicResource Brush.Separator}" Opacity="0.28" Margin="0,6,0,4"/>
+
+                <Border CornerRadius="8" Padding="8,6" Cursor="Hand" Background="Transparent" MouseLeftButtonUp="DetailSettings_Click"
+                        MouseEnter="DetailRow_MouseEnter" MouseLeave="DetailRow_MouseLeave">
+                    <TextBlock x:Name="DetailSettingsText" FontSize="12" Opacity="0.88"/>
+                </Border>
+            </StackPanel>
+        </Border>
+        </Grid>
     </Border>
 </shell:OverlayWindow>
