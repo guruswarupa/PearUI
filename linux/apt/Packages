@@ -1,0 +1,19 @@
+Package: pearui
+Version: 0.1.0-1
+Architecture: amd64
+Maintainer: PearUI <https://github.com/guruswarupa/PearUI>
+Installed-Size: 21124
+Depends: libgtk-4-1 (>= 4.12), libgtk4-layer-shell0, libvte-2.91-gtk4-0, cage, dbus-user-session, libxkbcommon0, libegl1, libgles2, libwayland-client0, librsvg2-common, pciutils, wl-clipboard, playerctl, brightnessctl, grim, slurp, pipewire-pulse, wireplumber, network-manager, bluez, curl, zip, unzip, libarchive-tools, polkitd | policykit-1, xdg-desktop-portal-gtk, udisks2, fonts-inter, fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji, papirus-icon-theme, adwaita-icon-theme
+Filename: ./pearui_0.1.0-1_amd64.deb
+Size: 4548840
+MD5sum: 0039ac76c46567648d851f21f4a8d174
+SHA1: 5815f437399cb4783821cc462b135a05d3bc2e1e
+SHA256: ca74b18992ad60704616b9be23a00869443d40756c923d29abdaff4afdb9e876
+Section: x11
+Priority: optional
+Homepage: https://github.com/guruswarupa/PearUI
+Description: PearUI, a macOS-style desktop
+ A Wayland desktop with its own compositor, a menu bar, a Dock with window
+ previews, All Apps, Finder, Terminal, Control Center, notifications, Stage
+ Manager and system settings. Choose "PearUI" at the login screen.
+
