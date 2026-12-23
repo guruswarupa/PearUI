@@ -1,13 +1,15 @@
 name: Linux packages
 
-# Push a tag such as linux-v0.2.0 to build PearUI for Debian/Ubuntu (.deb), Fedora (.rpm) and Arch (.pkg.tar.zst),
+# Push a tag such as v1.8.0 (the same tag that builds the Windows installer, see release.yml) to build PearUI for
+# Debian/Ubuntu (.deb), Fedora (.rpm) and Arch (.pkg.tar.zst), attach the packages to that release (the Windows
+# workflow creates it; this one waits for it), and also, for a Linux-only fix, a tag such as linux-v1.8.1 does just this,
 # attach the packages to a release, and publish package repositories (apt, dnf, pacman) on GitHub Pages, so that
 # installing and updating is `apt install pearui`, `dnf install pearui` or `pacman -S pearui`.
 # The tag is the only place the version is written: the programs, the packages and the repositories take it from there.
 # (Run manually from the Actions tab to just build the packages and download them.)
 on:
   push:
-    tags: ['linux-v*']
+    tags: ['v*', 'linux-v*']
   workflow_dispatch:
     inputs:
       version:
@@ -39,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Work out the version
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; else v="${{ github.event.inputs.version }}"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; v="${v#v}"; else v="${{ github.event.inputs.version }}"; fi
           echo "PEARUI_VERSION=$v" >> "$GITHUB_ENV"
       - name: Build
         run: |
@@ -64,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Work out the version
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; else v="${{ github.event.inputs.version }}"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; v="${v#v}"; else v="${{ github.event.inputs.version }}"; fi
           echo "PEARUI_VERSION=$v" >> "$GITHUB_ENV"
           echo "RPM_VERSION=$(echo "$v" | tr '-' '~')" >> "$GITHUB_ENV"
       - name: Build the package
@@ -92,7 +94,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Work out the version
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; else v="${{ github.event.inputs.version }}"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#linux-v}"; v="${v#v}"; else v="${{ github.event.inputs.version }}"; fi
           echo "PEARUI_VERSION=$v" >> "$GITHUB_ENV"
           echo "ARCH_VERSION=$(echo "$v" | tr '-' '_')" >> "$GITHUB_ENV"
       - name: Build the package
@@ -136,14 +138,22 @@ jobs:
           publish_dir: ./site
           destination_dir: linux
           keep_files: true
+      # The Windows workflow creates the release for a v* tag when its installer is ready, which takes a while; wait for it and
+      # add the packages to it. (For a linux-v* tag, or if the Windows build never makes one, make the release here.)
       - name: Attach the packages to the release
         if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            packages/deb/*.deb
-            packages/rpm/*.rpm
-            packages/arch/*.pkg.tar.zst
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "${tag#linux-v}" = "$tag" ]; then
+            for i in $(seq 1 60); do
+              gh release view "$tag" >/dev/null 2>&1 && break
+              echo "waiting for the release $tag ($i/60)"; sleep 30
+            done
+          fi
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "PearUI for Linux packages."
+          gh release upload "$tag" packages/deb/*.deb packages/rpm/*.rpm packages/arch/*.pkg.tar.zst --clobber
       - name: Keep the packages from a manual run
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
