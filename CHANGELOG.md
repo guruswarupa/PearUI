@@ -2,6 +2,19 @@
 
 All notable changes to PearUI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.3] - 2026-12-23
+
+### Added
+- **Linux: a much fuller desktop.**
+  - **Windows:** resize by dragging any edge or corner, snap to the edges and corners with a glass preview, snap layouts (rest on the green button, or Super+Z) and Snap Assist for the free half, drag the menu bar to move a window, and windows that ask for full screen get it.
+  - **Mission Control and virtual desktops** (Super+Tab, Ctrl+Up, F3, a hot corner) and **Activity Monitor** (Ctrl+Shift+Esc).
+  - **A lock screen** (Super+L), a **login screen**, and a **boot animation** (a white pear with a progress bar). `sudo pearui-boot-setup` turns the login screen and the boot animation on.
+  - **Per-app menus** in the menu bar, **desktop widgets** (Clock, Calendar, Date, Battery, Stats, Storage, Uptime, Weather, Year, Network, Speed Test) and **the Shelf**.
+  - **Accent colours**, **Efficiency mode**, a Dock that bounces apps as they start, and **ten icon packs** in Settings (WhiteSur, McMojave Circle, Tela, Tela Circle, Colloid, Qogir, Fluent, Vimix, Reversal, Papirus).
+  - **Settings pages finished:** Language, Frosted glass, Dynamic wallpaper and Slideshow, rebinding the Search and All Apps shortcuts, your own shortcuts, window animations, and more menu bar items (removable disks, keyboard layout, microphone and camera dots).
+
+The Windows app itself is the same as 1.7.2.
+
 ## [1.7.2] - 2026-12-23
 
 ### Added
