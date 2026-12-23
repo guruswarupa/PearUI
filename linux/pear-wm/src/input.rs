@@ -290,6 +290,11 @@ impl PearWm {
             self.snap_hover = None;
             return;
         }
+        // `key Ctrl+Shift+T`: type that shortcut into the window in front (the menu bar's menus).
+        if let Some(chord) = cmd.trim().strip_prefix("key ") {
+            self.send_chord(chord.trim());
+            return;
+        }
         // `desk 2`: show virtual desktop 2 (Mission Control). `movewin 12 3`: send window 12 to desktop 3.
         if let Some(n) = cmd.trim().strip_prefix("desk ").and_then(|n| n.trim().parse::<usize>().ok()) {
             self.go_desktop(n);

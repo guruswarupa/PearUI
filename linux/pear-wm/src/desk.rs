@@ -499,6 +499,13 @@ impl PearWm {
 
     /// While locked: if the lock program is gone (it crashed), start it again; the screen stays locked.
     fn lock_tick(&mut self) {
+        // The lock screen leaves right after writing `unlock`: that is not a crash, do not start it again.
+        let unlocking = std::env::var_os("XDG_RUNTIME_DIR")
+            .and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join("pear").join("cmd")).ok())
+            .is_some_and(|c| c.trim() == "unlock");
+        if unlocking {
+            return;
+        }
         if self.lock_surface().is_none() && self.lock_at.is_some_and(|t| t.elapsed() > Duration::from_secs(3)) {
             tracing::info!(target: "pear_wm", "lock screen program is not running: starting it");
             self.lock_at = Some(Instant::now());
@@ -577,4 +584,89 @@ pub fn boot_picture(w: i32, h: i32) -> smithay::backend::renderer::element::memo
         }
     }
     buffer
+}
+
+// ---------------------------------------------------------------- typing shortcuts for the menu bar
+
+/// The Linux key code (as in `linux/input-event-codes.h`) of a key named in a menu's shortcut, e.g. `n`, `Tab`, `F2`.
+fn key_code(name: &str) -> Option<u32> {
+    const LETTERS: [u32; 26] = [30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44];
+    let lower = name.to_lowercase();
+    if lower.len() == 1 {
+        let c = lower.as_bytes()[0];
+        match c {
+            b'a'..=b'z' => return Some(LETTERS[(c - b'a') as usize]),
+            b'1'..=b'9' => return Some(2 + (c - b'1') as u32),
+            b'0' => return Some(11),
+            b',' => return Some(51),
+            b'.' => return Some(52),
+            b'/' => return Some(53),
+            b'-' => return Some(12),
+            b'=' => return Some(13),
+            _ => {}
+        }
+    }
+    Some(match lower.as_str() {
+        "tab" => 15,
+        "enter" | "return" => 28,
+        "escape" | "esc" => 1,
+        "space" => 57,
+        "backspace" => 14,
+        "delete" => 111,
+        "left" => 105,
+        "right" => 106,
+        "up" => 103,
+        "down" => 108,
+        "home" => 102,
+        "end" => 107,
+        "minus" => 12,
+        "equal" | "plus" => 13,
+        "comma" => 51,
+        "period" => 52,
+        f if f.starts_with('f') => match f[1..].parse::<u32>().ok()? {
+            n @ 1..=10 => 58 + n,
+            11 => 87,
+            12 => 88,
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+impl PearWm {
+    /// Types a shortcut (`Ctrl+Shift+T`) into the window in front, as if it had been pressed on the keyboard.
+    pub fn send_chord(&mut self, chord: &str) {
+        use smithay::{backend::input::KeyState, input::keyboard::{FilterResult, Keycode}};
+        let (mut ctrl, mut shift, mut alt, mut logo, mut key) = (false, false, false, false, None);
+        for part in chord.split('+') {
+            match part.trim().to_lowercase().as_str() {
+                "ctrl" | "control" => ctrl = true,
+                "shift" => shift = true,
+                "alt" => alt = true,
+                "super" | "win" | "meta" => logo = true,
+                other => key = key_code(other),
+            }
+        }
+        let Some(code) = key else { return };
+        let Some(window) = self.focused_window() else { return };
+        let Some(keyboard) = self.seat.get_keyboard() else { return };
+        if let Some(top) = window.toplevel() {
+            keyboard.set_focus(self, Some(top.wl_surface().clone()), SERIAL_COUNTER.next_serial());
+        }
+        let mut press = |this: &mut PearWm, code: u32, down: bool| {
+            let time = smithay::backend::input::InputTime::now();
+            let state = if down { KeyState::Pressed } else { KeyState::Released };
+            keyboard.input::<(), _>(this, Keycode::new(code + 8), state, SERIAL_COUNTER.next_serial(), time, |_, _, _| FilterResult::Forward);
+        };
+        let mods: Vec<u32> = [(ctrl, 29), (shift, 42), (alt, 56), (logo, 125)].into_iter().filter(|(on, _)| *on).map(|(_, c)| c).collect();
+        for m in &mods {
+            press(self, *m, true);
+        }
+        press(self, code, true);
+        press(self, code, false);
+        for m in mods.iter().rev() {
+            press(self, *m, false);
+        }
+        self.needs_redraw = true;
+    }
 }
