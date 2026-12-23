@@ -687,7 +687,9 @@ fn main() -> glib::ExitCode {
                 let t = tick_host.tick.get() + 1;
                 tick_host.tick.set(t);
                 for l in tick_host.live.borrow().iter() {
-                    if t % l.seconds.max(1) == 0 {
+                    // Efficiency mode: system stats every 10 seconds instead of every 2.
+                    let every = if pear_core::efficiency::active() { l.seconds.max(1) * 5 } else { l.seconds.max(1) };
+                    if t % every == 0 {
                         (l.update)();
                     }
                 }

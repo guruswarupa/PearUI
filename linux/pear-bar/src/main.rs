@@ -93,7 +93,12 @@ fn build(app: &gtk::Application) {
         }
         window.add_controller(motion);
         let (window, autohide) = (window.clone(), autohide.clone());
+        let slow = Cell::new(0u32);
         glib::timeout_add_local(std::time::Duration::from_millis(33), move || {
+            // The slide of an auto-hidden bar is drawn every time; only the idle checks are spaced out.
+            if hidden.get() == if autohide.get() { 1.0 } else { 0.0 } && pear_core::efficiency::skip(&slow) {
+                return glib::ControlFlow::Continue;
+            }
             let want = autohide.get() && near.get().is_none_or(|t| t.elapsed() > std::time::Duration::from_millis(500));
             let target = if want { 1.0 } else { 0.0 };
             let mut v = hidden.get();
@@ -260,7 +265,11 @@ fn build(app: &gtk::Application) {
     {
         let app = app.clone();
         let (bell, control_b, clip_b, clock_b) = (bell_for_panels, control.clone(), clip_for_panels, clock_button.clone());
+        let slow = std::cell::Cell::new(0u32);
         glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
+            if pear_core::efficiency::skip(&slow) {
+                return glib::ControlFlow::Continue;
+            }
             if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
                 let path = std::path::Path::new(&dir).join("pear").join("panel");
                 if let Ok(name) = std::fs::read_to_string(&path) {

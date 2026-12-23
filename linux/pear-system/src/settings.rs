@@ -901,7 +901,7 @@ fn personalization_page(window: &gtk::ApplicationWindow) -> gtk::Widget {
         section("Appearance").upcast(),
         group(&[row("display-brightness-symbolic", "Choose your mode", "Light, dark, or follow the system", Some(&drop.upcast()))]).upcast(),
         section("Accent colour").upcast(),
-        group(&[row("applications-graphics-symbolic", "Accent colour", "Colours selections, switches and highlights in every PearUI app", Some(&accent_swatches().upcast()))]).upcast(),
+        group(&[row("applications-graphics-symbolic", "Accent colour", "Colours selections, switches and highlights in every PearUI app", Some(&pear_ui::accent_swatches().upcast()))]).upcast(),
         section("Icon theme").upcast(),
         group(&[
             row("applications-graphics-symbolic", "Icon theme", &format!("{} installed. Changes the Dock, All Apps, search and Settings.", themes.len()), Some(&icon_drop.upcast())),
@@ -1432,53 +1432,3 @@ mod tests {
     }
 }
 
-/// The accent colours as round swatches; the chosen one has a ring.
-fn accent_swatches() -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let current = Rc::new(RefCell::new(pear_core::Config::load().accent));
-    let areas: Rc<RefCell<Vec<gtk::DrawingArea>>> = Rc::default();
-    for (name, hex) in pear_core::ACCENTS {
-        let area = gtk::DrawingArea::new();
-        area.set_content_width(26);
-        area.set_content_height(26);
-        let rgba = gtk::gdk::RGBA::parse(hex).unwrap_or(gtk::gdk::RGBA::BLUE);
-        {
-            let current = Rc::clone(&current);
-            area.set_draw_func(move |_, cr, w, h| {
-                let (w, h) = (w as f64, h as f64);
-                cr.set_source_rgba(rgba.red() as f64, rgba.green() as f64, rgba.blue() as f64, 1.0);
-                cr.arc(w / 2.0, h / 2.0, w / 2.0 - 4.0, 0.0, std::f64::consts::TAU);
-                let _ = cr.fill();
-                if current.borrow().eq_ignore_ascii_case(name) {
-                    let (tr, tg, tb) = pear_ui::text_rgb();
-                    cr.set_source_rgba(tr, tg, tb, 0.9);
-                    cr.set_line_width(2.0);
-                    cr.arc(w / 2.0, h / 2.0, w / 2.0 - 1.5, 0.0, std::f64::consts::TAU);
-                    let _ = cr.stroke();
-                }
-            });
-        }
-        pear_ui::register_drawing(&area);
-        let button = gtk::Button::new();
-        button.set_child(Some(&area));
-        button.add_css_class("flat");
-        button.set_tooltip_text(Some(name));
-        button.set_focusable(false);
-        {
-            let (current, areas) = (Rc::clone(&current), Rc::clone(&areas));
-            button.connect_clicked(move |_| {
-                *current.borrow_mut() = name.to_string();
-                let mut c = pear_core::Config::load();
-                c.accent = name.to_string();
-                let _ = c.save();
-                pear_ui::set_accent(name);
-                for a in areas.borrow().iter() {
-                    a.queue_draw();
-                }
-            });
-        }
-        areas.borrow_mut().push(area);
-        row.append(&button);
-    }
-    row
-}

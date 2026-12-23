@@ -72,7 +72,8 @@ pub fn init(event_loop: &mut EventLoop<PearWm>, state: &mut PearWm) -> Result<()
             state.genie_tick();
             // Idle: nothing changed, so draw nothing, but keep the loop alive at a gentle pace.
             if !state.needs_redraw && last_draw.elapsed() < Duration::from_millis(250) {
-                std::thread::sleep(Duration::from_millis(8));
+                // Efficiency mode: the idle loop naps longer (the bar's and Dock's checks are spaced out the same way).
+                std::thread::sleep(Duration::from_millis(if pear_core::efficiency::active() { 30 } else { 8 }));
                 backend.window().request_redraw();
                 return;
             }

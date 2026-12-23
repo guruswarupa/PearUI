@@ -133,6 +133,8 @@ pub struct Config {
     pub stage_manager: bool,
     /// The accent colour's name (one of `ACCENTS`).
     pub accent: String,
+    /// "Auto" (while the battery is low or the power-saver profile is on), "On" or "Off": while it is on PearUI checks things less often.
+    pub efficiency_mode: String,
     /// The Shelf: a place to hold files while you gather them (a panel at the right edge).
     pub shelf_enabled: bool,
     /// Widgets on the desktop (the list is in the `widgets` file next to the config).
@@ -207,6 +209,7 @@ impl Default for Config {
             dock_autohide: false,
             stage_manager: false,
             accent: "Blue".into(),
+            efficiency_mode: "Auto".into(),
             shelf_enabled: false,
             widgets_enabled: false,
             shelf_edge_tab: true,
@@ -295,6 +298,7 @@ impl Config {
                 "dock_running_dots" => c.dock_running_dots = flag(value, c.dock_running_dots),
                 "dock_autohide" => c.dock_autohide = flag(value, c.dock_autohide),
                 "stage_manager" => c.stage_manager = flag(value, c.stage_manager),
+                "efficiency_mode" if matches!(value, "Auto" | "On" | "Off") => c.efficiency_mode = value.to_string(),
                 "accent" if ACCENTS.iter().any(|(n, _)| n.eq_ignore_ascii_case(value)) => c.accent = ACCENTS.iter().find(|(n, _)| n.eq_ignore_ascii_case(value)).map(|(n, _)| n.to_string()).unwrap_or_default(),
                 "shelf_enabled" => c.shelf_enabled = flag(value, c.shelf_enabled),
                 "widgets_enabled" => c.widgets_enabled = flag(value, c.widgets_enabled),
@@ -341,7 +345,7 @@ impl Config {
         t.push_str(&format!("battery_percent = {}\nshow_brightness = {}\nshow_notifications = {}\nshow_clipboard = {}\nbar_autohide = {}\n\n", b(self.battery_percent), b(self.show_brightness), b(self.show_notifications), b(self.show_clipboard), b(self.bar_autohide)));
         t.push_str(&format!("clipboard_history = {}\nclipboard_images = {}\n\n", b(self.clipboard_history), b(self.clipboard_images)));
         t.push_str(&format!("terminal_opacity = {}\nterminal_shell = {}\n\n", self.terminal_opacity, self.terminal_shell));
-        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nshelf_enabled = {}\nwidgets_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, b(self.shelf_enabled), b(self.widgets_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
+        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nefficiency_mode = {}\nshelf_enabled = {}\nwidgets_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, self.efficiency_mode, b(self.shelf_enabled), b(self.widgets_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
         t
     }
 
@@ -642,5 +646,55 @@ pub mod widgets {
             assert_eq!(parse(&to_text(&items)), items);
             assert!(parse("Nonsense\tSmall\t0\t0\tx\nbad line").is_empty());
         }
+    }
+}
+
+/// Efficiency mode: while it is on, PearUI's programs check things less often (the Windows build's idea, on its own terms).
+pub mod efficiency {
+    use std::{cell::Cell, time::{Duration, Instant}};
+
+    thread_local! {
+        static CACHE: Cell<Option<(Instant, bool)>> = const { Cell::new(None) };
+    }
+
+    /// Is the battery low and not charging, or is power-saver on? (What "Auto" follows.)
+    fn saver_on() -> bool {
+        let profile = std::process::Command::new("powerprofilesctl").arg("get").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+        if profile.as_deref() == Some("power-saver") {
+            return true;
+        }
+        let Ok(dir) = std::fs::read_dir("/sys/class/power_supply") else { return false };
+        for e in dir.flatten() {
+            let read = |f: &str| std::fs::read_to_string(e.path().join(f)).unwrap_or_default().trim().to_string();
+            if read("type") == "Battery" && read("status") == "Discharging" && read("capacity").parse::<u32>().is_ok_and(|c| c <= 20) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The mode's answer, looked at most every five seconds.
+    pub fn active() -> bool {
+        if let Some((at, v)) = CACHE.with(Cell::get) {
+            if at.elapsed() < Duration::from_secs(5) {
+                return v;
+            }
+        }
+        let v = match crate::Config::load().efficiency_mode.as_str() {
+            "On" => true,
+            "Off" => false,
+            _ => saver_on(),
+        };
+        CACHE.with(|c| c.set(Some((Instant::now(), v))));
+        v
+    }
+
+    /// For a timer that fires often: true on the calls to skip while efficient (three in every four).
+    pub fn skip(counter: &Cell<u32>) -> bool {
+        if !active() {
+            return false;
+        }
+        counter.set(counter.get().wrapping_add(1));
+        counter.get() % 4 != 0
     }
 }

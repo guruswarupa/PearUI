@@ -1201,3 +1201,54 @@ fn translate_tree(w: &gtk::Widget) {
         child = c.next_sibling();
     }
 }
+
+/// The accent colours as round swatches; the chosen one has a ring. Choosing one saves it and applies it at once.
+pub fn accent_swatches() -> gtk::Box {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let current = Rc::new(RefCell::new(pear_core::Config::load().accent));
+    let areas: Rc<RefCell<Vec<gtk::DrawingArea>>> = Rc::default();
+    for (name, hex) in pear_core::ACCENTS {
+        let area = gtk::DrawingArea::new();
+        area.set_content_width(26);
+        area.set_content_height(26);
+        let rgba = gdk::RGBA::parse(hex).unwrap_or(gdk::RGBA::BLUE);
+        {
+            let current = Rc::clone(&current);
+            area.set_draw_func(move |_, cr, w, h| {
+                let (w, h) = (w as f64, h as f64);
+                cr.set_source_rgba(rgba.red() as f64, rgba.green() as f64, rgba.blue() as f64, 1.0);
+                cr.arc(w / 2.0, h / 2.0, w / 2.0 - 4.0, 0.0, std::f64::consts::TAU);
+                let _ = cr.fill();
+                if current.borrow().eq_ignore_ascii_case(name) {
+                    let (tr, tg, tb) = text_rgb();
+                    cr.set_source_rgba(tr, tg, tb, 0.9);
+                    cr.set_line_width(2.0);
+                    cr.arc(w / 2.0, h / 2.0, w / 2.0 - 1.5, 0.0, std::f64::consts::TAU);
+                    let _ = cr.stroke();
+                }
+            });
+        }
+        register_drawing(&area);
+        let button = gtk::Button::new();
+        button.set_child(Some(&area));
+        button.add_css_class("flat");
+        button.set_tooltip_text(Some(name));
+        button.set_focusable(false);
+        {
+            let (current, areas) = (Rc::clone(&current), Rc::clone(&areas));
+            button.connect_clicked(move |_| {
+                *current.borrow_mut() = name.to_string();
+                let mut c = pear_core::Config::load();
+                c.accent = name.to_string();
+                let _ = c.save();
+                set_accent(name);
+                for a in areas.borrow().iter() {
+                    a.queue_draw();
+                }
+            });
+        }
+        areas.borrow_mut().push(area);
+        row.append(&button);
+    }
+    row
+}

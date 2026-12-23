@@ -191,11 +191,13 @@ fn theme_row(shared: &Shared) -> gtk::Box {
 fn general_page(shared: &Shared) -> gtk::Box {
     let p = page("General");
     let mut rows = vec![theme_row(shared)];
+    let swatches = pear_ui::accent_swatches();
     rows.extend([
-        soon_row("Accent colour", "The colour of selections and switches."),
+        row("Accent colour", "The colour of selections, switches and highlights in every PearUI app.", Some(swatches.upcast_ref())),
         soon_row("Frosted glass", "Blur behind the bar, Dock and windows."),
     ]);
     group(&p, "Appearance", &card(rows));
+    group(&p, "Efficiency", &card(vec![efficiency_row(shared)]));
     group(
         &p,
         "System",
@@ -733,4 +735,21 @@ fn widget_add_row() -> gtk::Box {
         line.append(w);
     }
     line.upcast()
+}
+
+/// Efficiency mode: Auto (while the battery is low or the power-saver profile is on), On or Off.
+fn efficiency_row(shared: &Shared) -> gtk::Box {
+    let labels = gtk::StringList::new(&["Auto", "On", "Off"]);
+    let drop = gtk::DropDown::new(Some(labels), gtk::Expression::NONE);
+    drop.set_selected(match shared.borrow().efficiency_mode.as_str() {
+        "On" => 1,
+        "Off" => 2,
+        _ => 0,
+    });
+    let shared = shared.clone();
+    drop.connect_selected_notify(move |d| {
+        let mode = ["Auto", "On", "Off"].get(d.selected() as usize).copied().unwrap_or("Auto");
+        update(&shared, |c| c.efficiency_mode = mode.to_string());
+    });
+    row("Efficiency mode", "PearUI checks things less often, to save power. Auto: while the battery is low or Battery saver is on.", Some(drop.upcast_ref()))
 }

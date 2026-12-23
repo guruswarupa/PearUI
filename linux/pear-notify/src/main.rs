@@ -288,7 +288,11 @@ fn main() -> glib::ExitCode {
                 glib::ControlFlow::Continue
             });
             let for_cmds = service.clone();
+            let slow = std::cell::Cell::new(0u32);
             glib::timeout_add_local(Duration::from_millis(200), move || {
+                if pear_core::efficiency::skip(&slow) {
+                    return glib::ControlFlow::Continue;
+                }
                 for_cmds.poll_commands();
                 glib::ControlFlow::Continue
             });
