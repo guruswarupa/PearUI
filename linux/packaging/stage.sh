@@ -13,6 +13,9 @@ for b in $bins; do
     install -m755 "$linux/target/$profile/$b" "$dest/usr/bin/$b"
 done
 cp -r "$linux/assets" "$dest/usr/share/pearui/assets"
+# The icon font the menu bar and panels draw with: fontconfig has to know it, or every icon shows as an empty box.
+install -d "$dest/usr/share/fonts/pearui"
+install -m644 "$linux"/assets/fonts/*.ttf "$dest/usr/share/fonts/pearui/"
 install -m755 "$here/common/pearui-session" "$dest/usr/bin/pearui-session"
 install -m755 "$here/common/pearui-session-inner" "$dest/usr/lib/pearui/session-inner"
 install -m644 "$here/common/pearui.desktop" "$dest/usr/share/wayland-sessions/pearui.desktop"

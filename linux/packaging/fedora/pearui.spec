@@ -84,6 +84,7 @@ sh linux/packaging/stage.sh %{buildroot}
 %{_datadir}/plymouth/themes/pearui/
 %{_prefix}/lib/pearui/
 %{_datadir}/pearui/
+%{_datadir}/fonts/pearui/
 %{_datadir}/wayland-sessions/pearui.desktop
 %{_datadir}/doc/pearui/
 
