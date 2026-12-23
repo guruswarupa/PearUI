@@ -1,14 +1,15 @@
 Package: pearui
-Version: 1.7.2-1
+Version: 1.7.3-1
 Architecture: amd64
 Maintainer: PearUI <https://github.com/guruswarupa/PearUI>
-Installed-Size: 21124
+Installed-Size: 27088
 Depends: libgtk-4-1 (>= 4.12), libgtk4-layer-shell0, libvte-2.91-gtk4-0, cage, dbus-user-session, libxkbcommon0, libegl1, libgles2, libwayland-client0, librsvg2-common, pciutils, wl-clipboard, playerctl, brightnessctl, grim, slurp, pipewire-pulse, wireplumber, network-manager, bluez, curl, zip, unzip, libarchive-tools, polkitd | policykit-1, xdg-desktop-portal-gtk, udisks2, fonts-inter, fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji, papirus-icon-theme, adwaita-icon-theme
-Filename: ./pearui_1.7.2-1_amd64.deb
-Size: 4556652
-MD5sum: 3eb48d90fc8a0655b5aeafc643605013
-SHA1: af57345a3dd2dd28e93c24800d0f62cc89d4a453
-SHA256: 28e724cf6b7e2962a055405d8d183cbba4775885967545f913614dfd19c0abe3
+Recommends: greetd, plymouth
+Filename: ./pearui_1.7.3-1_amd64.deb
+Size: 5187332
+MD5sum: 5ff16e9880e4d08e5e03a85dadb5aac0
+SHA1: e56de34fcd9d4b3321c5fcb78cb1d9db757ea94c
+SHA256: 042629fd6437dee786546a5927c2b1a5240c31a218d39dd31629f8f5bd687250
 Section: x11
 Priority: optional
 Homepage: https://github.com/guruswarupa/PearUI
