@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 linux=$(cd "$here/.." && pwd)
 dest=${1:?usage: stage.sh DESTDIR}
 profile=${PROFILE:-release}
-bins="pear-wm pear-bar pear-wallpaper pear-dock pear-launcher pear-settings pear-search pear-clipd pear-terminal pear-system pear-finder pear-notify pear-stage pear-genie pear-snap pear-activity pear-lock pear-greeter pear-mission pear-shelf"
+bins="pear-wm pear-bar pear-wallpaper pear-dock pear-launcher pear-settings pear-search pear-clipd pear-terminal pear-system pear-finder pear-notify pear-stage pear-genie pear-snap pear-activity pear-lock pear-greeter pear-mission pear-shelf pear-snapassist"
 
 install -d "$dest/usr/bin" "$dest/usr/lib/pearui" "$dest/usr/share/pearui" "$dest/usr/share/wayland-sessions" "$dest/usr/share/doc/pearui"
 for b in $bins; do

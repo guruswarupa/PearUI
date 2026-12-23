@@ -376,6 +376,48 @@ impl PearWm {
         top.send_pending_configure();
         self.space.map_element(window.clone(), rect.loc, true);
         self.needs_redraw = true;
+        self.offer_snap_assist(window, rect, area);
+    }
+
+    /// After a window is snapped to one half of the screen, offer the other open windows for the other half (Snap Assist,
+    /// drawn by `pear-snapassist`): the request is `seq id x y w h fx fy fw fh` in `$XDG_RUNTIME_DIR/pear/snap-assist`, the
+    /// pixel area to cover and the same area as fractions of the free area, which is what `snap` takes.
+    fn offer_snap_assist(&mut self, window: &WindowElement, rect: Rectangle<i32, Logical>, area: Rectangle<i32, Logical>) {
+        use smithay::reexports::wayland_server::Resource;
+        if rect.size.h < area.size.h || rect.size.w >= area.size.w || rect.size.w <= 0 {
+            return;
+        }
+        let free = if rect.loc.x <= area.loc.x {
+            Rectangle::new((rect.loc.x + rect.size.w, area.loc.y).into(), (area.size.w - rect.size.w, area.size.h).into())
+        } else if rect.loc.x + rect.size.w >= area.loc.x + area.size.w {
+            Rectangle::new(area.loc, (rect.loc.x - area.loc.x, area.size.h).into())
+        } else {
+            return;
+        };
+        if free.size.w < 240 {
+            return;
+        }
+        let Some(top) = window.toplevel() else { return };
+        let id = crate::input::win_id(top.wl_surface());
+        // nothing to offer when it is the only window
+        let others = self.space.elements().filter(|w| w.toplevel().is_some_and(|t| crate::input::win_id(t.wl_surface()) != id)).count()
+            + self.minimized.iter().filter(|(w, _)| w.alive()).count();
+        if others == 0 {
+            return;
+        }
+        self.snap_seq += 1;
+        let (aw, ah) = (area.size.w as f64, area.size.h as f64);
+        let line = format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{:.4}\t{:.4}",
+            self.snap_seq, id, free.loc.x, free.loc.y, free.size.w, free.size.h,
+            (free.loc.x - area.loc.x) as f64 / aw, (free.loc.y - area.loc.y) as f64 / ah, free.size.w as f64 / aw, free.size.h as f64 / ah
+        );
+        if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+            let dir = std::path::Path::new(&dir).join("pear");
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(dir.join("snap-assist"), line);
+        }
+        pear_core::spawn_sibling("pear-snapassist");
     }
 }
 

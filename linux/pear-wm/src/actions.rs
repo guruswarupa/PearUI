@@ -140,21 +140,12 @@ impl PearWm {
     /// Puts the window in front into part of the free area of the screen (fractions of it), like Win+Left.
     fn place(&mut self, x: f64, y: f64, w: f64, h: f64) {
         let Some(window) = self.focused_window() else { return };
-        let Some(top) = window.toplevel().cloned() else { return };
         let Some(output) = self.space.outputs().next().cloned() else { return };
         let zone = layer_map_for_output(&output).non_exclusive_zone();
-        if window.restore_point().is_none() {
-            let here = self.space.element_location(&window).unwrap_or_default();
-            window.set_restore_point(Some((here, window.client_geometry().size)));
-        }
         let loc: Point<i32, Logical> = (zone.loc.x + (zone.size.w as f64 * x).round() as i32, zone.loc.y + (zone.size.h as f64 * y).round() as i32).into();
-        let size = ((zone.size.w as f64 * w).round() as i32, ((zone.size.h as f64 * h).round() as i32 - TITLE_H).max(100));
-        top.with_pending_state(|s| {
-            s.states.unset(xdg_toplevel::State::Maximized);
-            s.size = Some(size.into());
-        });
-        top.send_pending_configure();
-        self.space.map_element(window, loc, true);
+        let size: smithay::utils::Size<i32, Logical> = ((zone.size.w as f64 * w).round() as i32, (zone.size.h as f64 * h).round() as i32).into();
+        // The same placing as a drag to the screen edge, so Snap Assist is offered here too.
+        self.place_rect(&window, smithay::utils::Rectangle::new(loc, size), false);
     }
 
     /// Centres the window in the free area of the screen.
