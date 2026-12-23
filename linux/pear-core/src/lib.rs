@@ -131,6 +131,10 @@ pub struct Config {
     // Desktop
     /// One app on stage at a time; the others wait in a strip at the left edge.
     pub stage_manager: bool,
+    /// The Shelf: a place to hold files while you gather them (a panel at the right edge).
+    pub shelf_enabled: bool,
+    /// A thin tab at the right edge that opens the Shelf when you drag files onto it.
+    pub shelf_edge_tab: bool,
     /// What pushing the pointer into each corner does: top left, top right, bottom left, bottom right.
     pub hot_corners: [String; 4],
 
@@ -181,6 +185,8 @@ impl Default for Config {
             dock_running_dots: true,
             dock_autohide: false,
             stage_manager: false,
+            shelf_enabled: false,
+            shelf_edge_tab: true,
             hot_corners: ["None".into(), "None".into(), "None".into(), "None".into()],
             notification_banners: true,
             focus_mode: false,
@@ -266,6 +272,8 @@ impl Config {
                 "dock_running_dots" => c.dock_running_dots = flag(value, c.dock_running_dots),
                 "dock_autohide" => c.dock_autohide = flag(value, c.dock_autohide),
                 "stage_manager" => c.stage_manager = flag(value, c.stage_manager),
+                "shelf_enabled" => c.shelf_enabled = flag(value, c.shelf_enabled),
+                "shelf_edge_tab" => c.shelf_edge_tab = flag(value, c.shelf_edge_tab),
                 "notification_banners" => c.notification_banners = flag(value, c.notification_banners),
                 "focus_mode" => c.focus_mode = flag(value, c.focus_mode),
                 "focus_until" => c.focus_until = value.parse().unwrap_or(0),
@@ -308,7 +316,7 @@ impl Config {
         t.push_str(&format!("battery_percent = {}\nshow_brightness = {}\nshow_notifications = {}\nshow_clipboard = {}\nbar_autohide = {}\n\n", b(self.battery_percent), b(self.show_brightness), b(self.show_notifications), b(self.show_clipboard), b(self.bar_autohide)));
         t.push_str(&format!("clipboard_history = {}\nclipboard_images = {}\n\n", b(self.clipboard_history), b(self.clipboard_images)));
         t.push_str(&format!("terminal_opacity = {}\nterminal_shell = {}\n\n", self.terminal_opacity, self.terminal_shell));
-        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
+        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\nshelf_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), b(self.shelf_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
         t
     }
 

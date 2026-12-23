@@ -66,6 +66,7 @@ impl PearWm {
             "settings" => pear_core::spawn_sibling_with("pear-system", &["settings"]),
             "restore" => self.restore_minimized(),
             "lock" => self.lock_screen(),
+            "shelf" => pear_core::spawn_sibling_with("pear-shelf", &["--toggle"]),
             "mission-control" => pear_core::spawn_sibling("pear-mission"),
             "desktop-next" => self.step_desktop(true),
             "desktop-prev" => self.step_desktop(false),

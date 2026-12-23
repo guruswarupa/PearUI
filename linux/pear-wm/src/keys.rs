@@ -13,6 +13,7 @@ Super+T = terminal
 Alt+Return = terminal
 Alt+T = terminal
 Super+Shift+V = clipboard
+Super+Shift+Y = shelf
 Super+E = explorer
 Alt+F1 = allapps
 Ctrl+Shift+Escape = taskmanager

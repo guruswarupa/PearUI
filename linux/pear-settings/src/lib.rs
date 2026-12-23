@@ -419,6 +419,14 @@ fn desktop_page(shared: &Shared) -> gtk::Box {
         "Stage Manager",
         &card(vec![switch_row(shared, "Stage Manager", "Keep one app in front; the others wait in a strip at the left edge. Click one to bring it forward.", |c| c.stage_manager, |c, v| c.stage_manager = v)]),
     );
+    group(
+        &p,
+        "Shelf",
+        &card(vec![
+            switch_row(shared, "Shelf", "A place to hold files while you gather them. Drag files onto it, go to another app, then drag them all out. Super+Shift+Y shows or hides it.", |c| c.shelf_enabled, |c, v| c.shelf_enabled = v),
+            switch_row(shared, "Edge Tab", "A thin tab at the right edge of the screen that opens the Shelf when you drag files onto it.", |c| c.shelf_edge_tab, |c, v| c.shelf_edge_tab = v),
+        ]),
+    );
     let corner = |title: &str, at: usize| -> gtk::Box {
         let labels = gtk::StringList::new(&pear_core::CORNER_ACTIONS);
         let drop = gtk::DropDown::new(Some(labels), gtk::Expression::NONE);
