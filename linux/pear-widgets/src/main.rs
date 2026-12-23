@@ -1,0 +1,701 @@
+//! pear-widgets: widgets on the desktop, after the Windows build's: frosted cards (a clock, a calendar, the date, the battery,
+//! system stats, disk space, uptime) that sit above the wallpaper and below every window. Drag one to move it (it snaps to an 8 px
+//! grid); right-click it to make it small or medium, or to remove it. Settings, Desktop & Stage turns them on and adds them.
+//!
+//! The list is `~/.config/pear/widgets` (see `pear_core::widgets`); it is watched, so Settings changes show at once.
+
+use std::{cell::{Cell, RefCell}, rc::Rc, time::Duration};
+
+use gtk4::{self as gtk, gdk, gio, glib, prelude::*};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use pear_core::widgets::{self, Placement};
+
+const CSS: &str = "
+window.widget { background: transparent; font-family: 'Inter', 'Noto Sans', 'Segoe UI', sans-serif; color: @pear_text; }
+.wd-pad { padding: 14px 16px; }
+.wd-label { font-size: 12px; font-weight: 600; opacity: 0.65; }
+.wd-big { font-size: 38px; font-weight: 700; }
+.wd-mid { font-size: 20px; font-weight: 600; }
+.wd-sub { font-size: 12px; opacity: 0.65; }
+.wd-accent { color: @pear_accent; font-weight: 700; font-size: 13px; }
+.wd-day { font-size: 11px; opacity: 0.85; min-width: 22px; }
+.wd-day.dim { opacity: 0.4; }
+.wd-day.today { background: @pear_accent; color: white; border-radius: 11px; font-weight: 700; opacity: 1; }
+popover.wd-menu > contents { background: @pear_popup_bg; border: 1px solid @pear_popup_border; border-radius: 8px; padding: 4px; }
+popover.wd-menu button.menu-item { background: none; border: none; box-shadow: none; border-radius: 4px; padding: 3px 12px; min-height: 0; color: @pear_text; }
+popover.wd-menu button.menu-item:hover { background: @pear_accent; color: white; }
+";
+
+const GRID: f64 = 8.0;
+const MARGIN: f64 = 16.0;
+
+thread_local! {
+    static ACCENT: RefCell<(f64, f64, f64)> = const { RefCell::new((0.04, 0.52, 1.0)) };
+}
+
+fn accent() -> (f64, f64, f64) {
+    ACCENT.with(|a| *a.borrow())
+}
+
+fn now() -> glib::DateTime {
+    glib::DateTime::now_local().expect("local time")
+}
+
+fn fmt(dt: &glib::DateTime, f: &str) -> String {
+    dt.format(f).map(|s| s.to_string()).unwrap_or_default()
+}
+
+fn label(text: &str, class: &str) -> gtk::Label {
+    let l = gtk::Label::new(Some(text));
+    l.add_css_class(class);
+    l.set_xalign(0.0);
+    l
+}
+
+/// A widget's picture and how to refresh it (`seconds` says how often).
+struct Content {
+    root: gtk::Widget,
+    update: Rc<dyn Fn()>,
+    seconds: u32,
+}
+
+// ---------------------------------------------------------------- the kinds
+
+fn clock(medium: bool) -> Content {
+    let face = gtk::DrawingArea::new();
+    face.set_content_width(140);
+    face.set_content_height(140);
+    face.set_draw_func(|_, cr, w, h| {
+        let (w, h) = (w as f64, h as f64);
+        let r = w.min(h) / 2.0 - 2.0;
+        let (tr, tg, tb) = pear_ui::text_rgb();
+        cr.translate(w / 2.0, h / 2.0);
+        let dt = now();
+        // numerals
+        cr.select_font_face("Sans", gtk::cairo::FontSlant::Normal, gtk::cairo::FontWeight::Bold);
+        cr.set_source_rgba(tr, tg, tb, 0.95);
+        cr.set_font_size(r * 0.2);
+        for i in 1..=12 {
+            let a = i as f64 * std::f64::consts::PI / 6.0;
+            let text = i.to_string();
+            if let Ok(e) = cr.text_extents(&text) {
+                cr.move_to(a.sin() * r * 0.72 - e.width() / 2.0 - e.x_bearing(), -a.cos() * r * 0.72 - e.height() / 2.0 - e.y_bearing());
+                let _ = cr.show_text(&text);
+            }
+        }
+        // minute ticks
+        cr.set_source_rgba(tr, tg, tb, 0.35);
+        for i in 0..60 {
+            let a = i as f64 * std::f64::consts::PI / 30.0;
+            let len = if i % 5 == 0 { 0.0 } else { r * 0.05 };
+            if len > 0.0 {
+                cr.move_to(a.sin() * r * 0.97, -a.cos() * r * 0.97);
+                cr.line_to(a.sin() * (r * 0.97 - len), -a.cos() * (r * 0.97 - len));
+                cr.set_line_width(1.0);
+                let _ = cr.stroke();
+            }
+        }
+        let (hour, minute) = ((dt.hour() % 12) as f64 + dt.minute() as f64 / 60.0, dt.minute() as f64 + dt.second() as f64 / 60.0);
+        cr.set_source_rgb(tr, tg, tb);
+        cr.set_line_cap(gtk::cairo::LineCap::Round);
+        for (angle, len, width) in [(hour * std::f64::consts::PI / 6.0, 0.5, r * 0.07), (minute * std::f64::consts::PI / 30.0, 0.78, r * 0.05)] {
+            cr.set_line_width(width);
+            cr.move_to(0.0, 0.0);
+            cr.line_to(angle.sin() * r * len, -angle.cos() * r * len);
+            let _ = cr.stroke();
+        }
+        cr.arc(0.0, 0.0, r * 0.07, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
+        let (ar, ag, ab) = accent();
+        cr.set_source_rgb(ar, ag, ab);
+        cr.arc(0.0, 0.0, r * 0.03, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
+    });
+    pear_ui::register_drawing(&face);
+    face.set_halign(gtk::Align::Center);
+    face.set_valign(gtk::Align::Center);
+    let root = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    root.add_css_class("wd-pad");
+    root.set_halign(gtk::Align::Center);
+    root.set_valign(gtk::Align::Center);
+    root.append(&face);
+    let (weekday, date) = (label("", "wd-mid"), label("", "wd-sub"));
+    if medium {
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        text.set_valign(gtk::Align::Center);
+        text.append(&weekday);
+        text.append(&date);
+        root.append(&text);
+    }
+    let f = face.clone();
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let dt = now();
+        weekday.set_text(&fmt(&dt, "%A"));
+        date.set_text(&fmt(&dt, "%-d %B %Y"));
+        f.queue_draw();
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 10 }
+}
+
+fn days_in_month(year: i32, month: i32) -> i32 {
+    match month {
+        2 => if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 { 29 } else { 28 },
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+fn calendar(medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    root.add_css_class("wd-pad");
+    let month = label("", "wd-accent");
+    let grid = gtk::Grid::new();
+    grid.set_column_spacing(2);
+    grid.set_row_spacing(1);
+    let left = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    left.append(&month);
+    left.append(&grid);
+    root.append(&left);
+    let (weekday, big, rest) = (label("", "wd-accent"), label("", "wd-big"), label("", "wd-sub"));
+    if medium {
+        let right = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        right.set_valign(gtk::Align::Center);
+        right.set_hexpand(true);
+        right.set_halign(gtk::Align::Center);
+        right.append(&weekday);
+        right.append(&big);
+        right.append(&rest);
+        root.append(&right);
+    }
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let dt = now();
+        month.set_text(&fmt(&dt, "%B %Y").to_uppercase());
+        weekday.set_text(&fmt(&dt, "%A").to_uppercase());
+        big.set_text(&fmt(&dt, "%-d"));
+        rest.set_text(&fmt(&dt, "%B %Y"));
+        while let Some(c) = grid.first_child() {
+            grid.remove(&c);
+        }
+        for (i, d) in ["S", "M", "T", "W", "T", "F", "S"].iter().enumerate() {
+            let l = gtk::Label::new(Some(d));
+            l.add_css_class("wd-day");
+            l.add_css_class("dim");
+            grid.attach(&l, i as i32, 0, 1, 1);
+        }
+        let first = glib::DateTime::from_local(dt.year(), dt.month(), 1, 0, 0, 0.0).map(|f| f.day_of_week() % 7).unwrap_or(0);
+        for day in 1..=days_in_month(dt.year(), dt.month()) {
+            let slot = first + day - 1;
+            let l = gtk::Label::new(Some(&day.to_string()));
+            l.add_css_class("wd-day");
+            if day == dt.day_of_month() {
+                l.add_css_class("today");
+            }
+            grid.attach(&l, slot % 7, 1 + slot / 7, 1, 1);
+        }
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 60 }
+}
+
+fn date(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (weekday, day, month) = (label("", "wd-accent"), label("", "wd-big"), label("", "wd-sub"));
+    root.append(&weekday);
+    root.append(&day);
+    root.append(&month);
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let dt = now();
+        weekday.set_text(&fmt(&dt, "%A").to_uppercase());
+        day.set_text(&fmt(&dt, "%-d"));
+        month.set_text(&fmt(&dt, "%B %Y"));
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 60 }
+}
+
+/// A thin bar showing `fraction`, coloured with the accent.
+fn bar(fraction: Rc<Cell<f64>>) -> gtk::DrawingArea {
+    let area = gtk::DrawingArea::new();
+    area.set_content_height(6);
+    area.set_hexpand(true);
+    area.set_draw_func(move |_, cr, w, h| {
+        let (w, h) = (w as f64, h as f64);
+        let (tr, tg, tb) = pear_ui::text_rgb();
+        cr.set_source_rgba(tr, tg, tb, 0.15);
+        cr.arc(h / 2.0, h / 2.0, h / 2.0, std::f64::consts::FRAC_PI_2, 3.0 * std::f64::consts::FRAC_PI_2);
+        cr.arc(w - h / 2.0, h / 2.0, h / 2.0, -std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2);
+        cr.close_path();
+        let _ = cr.fill();
+        let fw = (w * fraction.get().clamp(0.0, 1.0)).max(h);
+        let (ar, ag, ab) = accent();
+        cr.set_source_rgb(ar, ag, ab);
+        cr.arc(h / 2.0, h / 2.0, h / 2.0, std::f64::consts::FRAC_PI_2, 3.0 * std::f64::consts::FRAC_PI_2);
+        cr.arc(fw - h / 2.0, h / 2.0, h / 2.0, -std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2);
+        cr.close_path();
+        let _ = cr.fill();
+    });
+    pear_ui::register_drawing(&area);
+    area
+}
+
+fn battery(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, big, status) = (label("BATTERY", "wd-label"), label("", "wd-big"), label("", "wd-sub"));
+    let level = Rc::new(Cell::new(0.0));
+    let b = bar(level.clone());
+    for w in [title.upcast_ref::<gtk::Widget>(), big.upcast_ref(), b.upcast_ref(), status.upcast_ref()] {
+        root.append(w);
+    }
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let mut found = None;
+        if let Ok(dir) = std::fs::read_dir("/sys/class/power_supply") {
+            for e in dir.flatten() {
+                let read = |f: &str| std::fs::read_to_string(e.path().join(f)).unwrap_or_default().trim().to_string();
+                if read("type") == "Battery" {
+                    found = Some((read("capacity").parse::<f64>().unwrap_or(0.0), read("status")));
+                }
+            }
+        }
+        match found {
+            Some((pct, st)) => {
+                big.set_text(&format!("{pct:.0}%"));
+                level.set(pct / 100.0);
+                status.set_text(&st);
+            }
+            None => {
+                big.set_text("\u{2014}");
+                level.set(0.0);
+                status.set_text("No battery");
+            }
+        }
+        b.queue_draw();
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 30 }
+}
+
+fn cpu_times() -> (u64, u64) {
+    let text = std::fs::read_to_string("/proc/stat").unwrap_or_default();
+    let f: Vec<u64> = text.lines().next().unwrap_or("").split_whitespace().skip(1).filter_map(|n| n.parse().ok()).collect();
+    let idle = f.get(3).copied().unwrap_or(0) + f.get(4).copied().unwrap_or(0);
+    (f.iter().sum(), idle)
+}
+
+fn memory_used() -> f64 {
+    let (mut total, mut avail) = (0.0, 0.0);
+    for line in std::fs::read_to_string("/proc/meminfo").unwrap_or_default().lines() {
+        let mut it = line.split_whitespace();
+        match (it.next(), it.next().and_then(|n| n.parse::<f64>().ok())) {
+            (Some("MemTotal:"), Some(v)) => total = v,
+            (Some("MemAvailable:"), Some(v)) => avail = v,
+            _ => {}
+        }
+    }
+    if total > 0.0 { (total - avail) / total } else { 0.0 }
+}
+
+fn disk() -> (f64, f64, f64) {
+    // (used fraction, free bytes, total bytes) of the root file system
+    gio::File::for_path("/")
+        .query_filesystem_info("filesystem::size,filesystem::free", gio::Cancellable::NONE)
+        .map(|i| {
+            let (size, free) = (i.attribute_uint64("filesystem::size") as f64, i.attribute_uint64("filesystem::free") as f64);
+            (if size > 0.0 { (size - free) / size } else { 0.0 }, free, size)
+        })
+        .unwrap_or((0.0, 0.0, 0.0))
+}
+
+fn gb(bytes: f64) -> String {
+    format!("{:.0} GB", bytes / 1e9)
+}
+
+fn stats(medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    root.append(&label("SYSTEM", "wd-label"));
+    let rows: Vec<(&str, Rc<Cell<f64>>, gtk::Label, gtk::DrawingArea)> = ["CPU", "Memory", "Disk"]
+        .into_iter()
+        .take(if medium { 3 } else { 2 })
+        .map(|name| {
+            let level = Rc::new(Cell::new(0.0));
+            let value = label("", "wd-sub");
+            let b = bar(level.clone());
+            let line = gtk::Box::new(gtk::Orientation::Vertical, 3);
+            let head = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            let n = label(name, "wd-mid");
+            n.set_hexpand(true);
+            n.add_css_class("wd-sub");
+            head.append(&n);
+            head.append(&value);
+            line.append(&head);
+            line.append(&b);
+            root.append(&line);
+            (name, level, value, b)
+        })
+        .collect();
+    let last = Cell::new(cpu_times());
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let now_t = cpu_times();
+        let before = last.replace(now_t);
+        let (dt, di) = (now_t.0.saturating_sub(before.0) as f64, now_t.1.saturating_sub(before.1) as f64);
+        let cpu = if dt > 0.0 { 1.0 - di / dt } else { 0.0 };
+        let mem = memory_used();
+        let (used, free, _) = disk();
+        for (name, level, value, area) in &rows {
+            let (frac, text) = match *name {
+                "CPU" => (cpu, format!("{:.0}%", cpu * 100.0)),
+                "Memory" => (mem, format!("{:.0}%", mem * 100.0)),
+                _ => (used, format!("{} free", gb(free))),
+            };
+            level.set(frac);
+            value.set_text(&text);
+            area.queue_draw();
+        }
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 2 }
+}
+
+fn storage(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, big, sub) = (label("STORAGE", "wd-label"), label("", "wd-big"), label("", "wd-sub"));
+    let level = Rc::new(Cell::new(0.0));
+    let b = bar(level.clone());
+    for w in [title.upcast_ref::<gtk::Widget>(), big.upcast_ref(), b.upcast_ref(), sub.upcast_ref()] {
+        root.append(w);
+    }
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let (used, free, total) = disk();
+        big.set_text(&gb(free));
+        sub.set_text(&format!("free of {} ({:.0}% used)", gb(total), used * 100.0));
+        level.set(used);
+        b.queue_draw();
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 60 }
+}
+
+fn uptime(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, big, sub) = (label("UPTIME", "wd-label"), label("", "wd-big"), label("", "wd-sub"));
+    for w in [title.upcast_ref::<gtk::Widget>(), big.upcast_ref(), sub.upcast_ref()] {
+        root.append(w);
+    }
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let secs = std::fs::read_to_string("/proc/uptime").ok().and_then(|t| t.split_whitespace().next().and_then(|n| n.parse::<f64>().ok())).unwrap_or(0.0) as u64;
+        let (d, h, m) = (secs / 86400, secs / 3600 % 24, secs / 60 % 60);
+        if d > 0 {
+            big.set_text(&format!("{d}d {h}h"));
+        } else if h > 0 {
+            big.set_text(&format!("{h}h {m}m"));
+        } else {
+            big.set_text(&format!("{m} min"));
+        }
+        sub.set_text("since the last start");
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 30 }
+}
+
+fn content_for(kind: &str, medium: bool) -> Content {
+    match kind {
+        "Calendar" => calendar(medium),
+        "Date" => date(medium),
+        "Battery" => battery(medium),
+        "Stats" => stats(medium),
+        "Storage" => storage(medium),
+        "Uptime" => uptime(medium),
+        _ => clock(medium),
+    }
+}
+
+// ---------------------------------------------------------------- the host
+
+struct Live {
+    p: Placement,
+    window: gtk::ApplicationWindow,
+    update: Rc<dyn Fn()>,
+    seconds: u32,
+    /// Where the pointer pressed and the margins then, while it is being dragged.
+    drag: Cell<Option<(f64, f64)>>,
+}
+
+struct Host {
+    app: gtk::Application,
+    live: RefCell<Vec<Rc<Live>>>,
+    enabled: Cell<bool>,
+    seen: RefCell<String>,
+    tick: Cell<u32>,
+}
+
+fn screen() -> (f64, f64) {
+    gdk::Display::default()
+        .and_then(|d| d.monitors().item(0))
+        .and_then(|m| m.downcast::<gdk::Monitor>().ok())
+        .map(|m| (m.geometry().width() as f64, m.geometry().height() as f64))
+        .unwrap_or((1366.0, 768.0))
+}
+
+fn snap(v: f64) -> f64 {
+    (v / GRID).round() * GRID
+}
+
+/// The first free spot, from the top right corner down, then the next column to the left.
+fn free_spot(size: (i32, i32), taken: &[(f64, f64, f64, f64)]) -> (f64, f64) {
+    let (sw, sh) = screen();
+    let (w, h) = (size.0 as f64, size.1 as f64);
+    let mut x = sw - MARGIN - w;
+    while x >= MARGIN {
+        let mut y = 44.0;
+        while y + h <= sh - 110.0 {
+            let clash = taken.iter().any(|&(tx, ty, tw, th)| x < tx + tw + 8.0 && tx < x + w + 8.0 && y < ty + th + 8.0 && ty < y + h + 8.0);
+            if !clash {
+                return (x, y);
+            }
+            y += GRID * 2.0;
+        }
+        x -= w + MARGIN;
+    }
+    (MARGIN, 44.0)
+}
+
+impl Host {
+    fn pixel_pos(p: &Placement) -> (f64, f64) {
+        let (sw, sh) = screen();
+        let (w, h) = widgets::size_of(&p.size);
+        ((p.x * sw).clamp(0.0, (sw - w as f64).max(0.0)), (p.y * sh).clamp(28.0, (sh - h as f64).max(28.0)))
+    }
+
+    fn save(&self) {
+        let items: Vec<Placement> = self.live.borrow().iter().map(|l| l.p.clone()).collect();
+        widgets::save(&items);
+        *self.seen.borrow_mut() = widgets::to_text(&items);
+    }
+
+    fn close_all(&self) {
+        for l in self.live.borrow_mut().drain(..) {
+            l.window.close();
+        }
+    }
+
+    /// Makes what is on the screen match the list (and Settings' switch).
+    fn sync(self: &Rc<Self>) {
+        if !self.enabled.get() {
+            self.close_all();
+            return;
+        }
+        let wanted = widgets::load();
+        let text = widgets::to_text(&wanted);
+        if *self.seen.borrow() == text && !self.live.borrow().is_empty() {
+            return;
+        }
+        *self.seen.borrow_mut() = text;
+        // gone from the list
+        self.live.borrow_mut().retain(|l| {
+            let keep = wanted.iter().any(|w| w.id == l.p.id && w.kind == l.p.kind && w.size == l.p.size);
+            if !keep {
+                l.window.close();
+            }
+            keep
+        });
+        let mut changed = false;
+        for mut p in wanted {
+            let existing = self.live.borrow().iter().find(|l| l.p.id == p.id).cloned();
+            if let Some(l) = existing {
+                if !l.drag.get().is_some() && (l.p.x != p.x || l.p.y != p.y) {
+                    let (x, y) = Self::pixel_pos(&p);
+                    l.window.set_margin(Edge::Left, x as i32);
+                    l.window.set_margin(Edge::Top, y as i32);
+                }
+                continue;
+            }
+            // a new widget: the first free spot
+            if p.x < 0.0 || p.y < 0.0 {
+                let taken: Vec<(f64, f64, f64, f64)> = self.live.borrow().iter().map(|l| {
+                    let (x, y) = Self::pixel_pos(&l.p);
+                    let (w, h) = widgets::size_of(&l.p.size);
+                    (x, y, w as f64, h as f64)
+                }).collect();
+                let (x, y) = free_spot(widgets::size_of(&p.size), &taken);
+                let (sw, sh) = screen();
+                p.x = x / sw;
+                p.y = y / sh;
+                changed = true;
+            }
+            let live = self.open(p);
+            self.live.borrow_mut().push(live);
+        }
+        if changed {
+            self.save();
+        }
+    }
+
+    fn open(self: &Rc<Self>, p: Placement) -> Rc<Live> {
+        let (w, h) = widgets::size_of(&p.size);
+        let (x, y) = Self::pixel_pos(&p);
+        let window = gtk::ApplicationWindow::new(&self.app);
+        window.add_css_class("widget");
+        window.init_layer_shell();
+        window.set_namespace(Some("pear-widget"));
+        window.set_layer(Layer::Bottom);
+        window.set_anchor(Edge::Top, true);
+        window.set_anchor(Edge::Left, true);
+        window.set_margin(Edge::Left, x as i32);
+        window.set_margin(Edge::Top, y as i32);
+        window.set_exclusive_zone(-1);
+        window.set_keyboard_mode(KeyboardMode::None);
+        window.set_default_size(w, h);
+
+        let content = content_for(&p.kind, p.size == "Medium");
+        content.root.set_size_request(w, h);
+        let glass = gtk::Overlay::new();
+        glass.set_child(Some(&pear_ui::frost_area(22.0)));
+        glass.add_overlay(&content.root);
+        glass.set_measure_overlay(&content.root, true);
+        glass.set_size_request(w, h);
+        window.set_child(Some(&glass));
+
+        let live = Rc::new(Live { p, window: window.clone(), update: content.update, seconds: content.seconds, drag: Cell::new(None) });
+
+        // drag to move
+        let drag = gtk::GestureDrag::new();
+        drag.set_button(1);
+        {
+            let l = Rc::clone(&live);
+            drag.connect_drag_begin(move |_, _, _| {
+                l.drag.set(Some((l.window.margin(Edge::Left) as f64, l.window.margin(Edge::Top) as f64)));
+            });
+            let l = Rc::clone(&live);
+            drag.connect_drag_update(move |_, dx, dy| {
+                if let Some((sx, sy)) = l.drag.get() {
+                    let (sw, sh) = screen();
+                    let (w, h) = widgets::size_of(&l.p.size);
+                    l.window.set_margin(Edge::Left, (sx + dx).clamp(0.0, sw - w as f64) as i32);
+                    l.window.set_margin(Edge::Top, (sy + dy).clamp(28.0, sh - h as f64) as i32);
+                }
+            });
+            let (l, host) = (Rc::clone(&live), Rc::clone(self));
+            drag.connect_drag_end(move |_, _, _| {
+                l.drag.set(None);
+                let (sw, sh) = screen();
+                let (x, y) = (snap(l.window.margin(Edge::Left) as f64), snap(l.window.margin(Edge::Top) as f64));
+                l.window.set_margin(Edge::Left, x as i32);
+                l.window.set_margin(Edge::Top, y as i32);
+                // the list is saved with this widget's new place
+                let mut items: Vec<Placement> = host.live.borrow().iter().map(|o| o.p.clone()).collect();
+                for it in items.iter_mut().filter(|it| it.id == l.p.id) {
+                    it.x = x / sw;
+                    it.y = y / sh;
+                }
+                widgets::save(&items);
+                *host.seen.borrow_mut() = widgets::to_text(&items);
+                if let Some(me) = host.live.borrow_mut().iter_mut().find(|o| o.p.id == l.p.id) {
+                    let _ = me;
+                }
+            });
+        }
+        window.child().unwrap().add_controller(drag);
+
+        // right-click: size, remove
+        let click = gtk::GestureClick::new();
+        click.set_button(3);
+        {
+            let (l, host) = (Rc::clone(&live), Rc::clone(self));
+            click.connect_pressed(move |g, _, x, y| {
+                let popover = gtk::Popover::new();
+                popover.add_css_class("wd-menu");
+                popover.set_has_arrow(false);
+                popover.set_parent(&l.window.child().unwrap());
+                popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+                let menu = gtk::Box::new(gtk::Orientation::Vertical, 0);
+                let mut rows: Vec<(&str, Box<dyn Fn()>)> = Vec::new();
+                for size in ["Small", "Medium"] {
+                    let (id, host) = (l.p.id.clone(), Rc::clone(&host));
+                    rows.push((size, Box::new(move || {
+                        let mut items = widgets::load();
+                        if let Some(it) = items.iter_mut().find(|i| i.id == id) {
+                            it.size = size.to_string();
+                        }
+                        widgets::save(&items);
+                        host.sync();
+                    })));
+                }
+                let id = l.p.id.clone();
+                rows.push(("Remove Widget", Box::new(move || {
+                    let mut items = widgets::load();
+                    items.retain(|i| i.id != id);
+                    widgets::save(&items);
+                })));
+                for (text, run) in rows {
+                    let pop = popover.clone();
+                    menu.append(&pear_ui::menu_item(text, move || {
+                        pop.popdown();
+                        run();
+                    }));
+                }
+                popover.set_child(Some(&menu));
+                popover.popup();
+                g.set_state(gtk::EventSequenceState::Claimed);
+            });
+        }
+        window.child().unwrap().add_controller(click);
+
+        window.present();
+        live
+    }
+}
+
+fn main() -> glib::ExitCode {
+    let Some(_lock) = pear_core::single_instance("widgets") else { return glib::ExitCode::SUCCESS };
+    let app = gtk::Application::builder().application_id("org.pearui.widgets").flags(gio::ApplicationFlags::NON_UNIQUE).build();
+    app.connect_startup(|_| pear_ui::install_css(CSS));
+    app.connect_activate(|app| {
+        if !app.windows().is_empty() {
+            return;
+        }
+        let host = Rc::new(Host { app: app.clone(), live: RefCell::default(), enabled: Cell::new(false), seen: RefCell::default(), tick: Cell::new(0) });
+        {
+            let host = Rc::clone(&host);
+            pear_ui::watch_config(move |config| {
+                let hex = pear_core::accent_hex(&config.accent);
+                if let Ok(c) = gdk::RGBA::parse(hex) {
+                    ACCENT.with(|a| *a.borrow_mut() = (c.red() as f64, c.green() as f64, c.blue() as f64));
+                }
+                host.enabled.set(config.widgets_enabled);
+                host.sync();
+            });
+        }
+        // the list changes (Settings) and the contents tick
+        {
+            let sync_host = Rc::clone(&host);
+            glib::timeout_add_local(Duration::from_millis(500), move || {
+                sync_host.sync();
+                glib::ControlFlow::Continue
+            });
+            let tick_host = Rc::clone(&host);
+            glib::timeout_add_local(Duration::from_secs(1), move || {
+                let t = tick_host.tick.get() + 1;
+                tick_host.tick.set(t);
+                for l in tick_host.live.borrow().iter() {
+                    if t % l.seconds.max(1) == 0 {
+                        (l.update)();
+                    }
+                }
+                glib::ControlFlow::Continue
+            });
+        }
+        std::mem::forget(host);
+    });
+    let _hold = app.hold();
+    app.run_with_args::<&str>(&[])
+}

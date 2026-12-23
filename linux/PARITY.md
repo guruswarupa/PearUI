@@ -21,6 +21,7 @@ is missing). **Todo** = not started. **N/A** = a Windows-only idea with no Linux
 | `pear-snap`, `pear-snapassist` | Snap layouts flyout, Snap Assist | snap layouts |
 | `pear-shelf` | The Shelf | ShelfWindow |
 | `pear-lock`, `pear-greeter` | Lock screen, login screen | (Windows lock screen) |
+| `pear-widgets` | Desktop widgets | WidgetHost |
 | `pear-notify`, `pear-clipd` | Notifications, clipboard history | NotificationService, ClipboardHistory |
 
 ## Shell
@@ -48,7 +49,7 @@ is missing). **Todo** = not started. **N/A** = a Windows-only idea with no Linux
 | The Shelf | Done | Off by default (Settings, Desktop & Stage). Super+Shift+Y. |
 | Welcome tour, languages | Done | 16 languages. |
 | Accent colours | Done | Eight colours, Settings, Personalization. Some hand-drawn pictures keep their own blue. |
-| Widgets (clock, calendar, stats) | Todo | |
+| Widgets | Partial | Clock, Calendar, Date, Battery, Stats, Storage and Uptime, small or medium; drag to move, right-click to resize or remove. Todo: Weather, Year, Network and Speed Test widgets. |
 | Quick Look outside Finder | Todo | |
 | Background Apps popup, pinned apps in the menu bar | Todo | |
 | Music in the menu bar | Todo | The now-playing popup exists. |

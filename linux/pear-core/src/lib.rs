@@ -135,6 +135,8 @@ pub struct Config {
     pub accent: String,
     /// The Shelf: a place to hold files while you gather them (a panel at the right edge).
     pub shelf_enabled: bool,
+    /// Widgets on the desktop (the list is in the `widgets` file next to the config).
+    pub widgets_enabled: bool,
     /// A thin tab at the right edge that opens the Shelf when you drag files onto it.
     pub shelf_edge_tab: bool,
     /// What pushing the pointer into each corner does: top left, top right, bottom left, bottom right.
@@ -206,6 +208,7 @@ impl Default for Config {
             stage_manager: false,
             accent: "Blue".into(),
             shelf_enabled: false,
+            widgets_enabled: false,
             shelf_edge_tab: true,
             hot_corners: ["None".into(), "None".into(), "None".into(), "None".into()],
             notification_banners: true,
@@ -294,6 +297,7 @@ impl Config {
                 "stage_manager" => c.stage_manager = flag(value, c.stage_manager),
                 "accent" if ACCENTS.iter().any(|(n, _)| n.eq_ignore_ascii_case(value)) => c.accent = ACCENTS.iter().find(|(n, _)| n.eq_ignore_ascii_case(value)).map(|(n, _)| n.to_string()).unwrap_or_default(),
                 "shelf_enabled" => c.shelf_enabled = flag(value, c.shelf_enabled),
+                "widgets_enabled" => c.widgets_enabled = flag(value, c.widgets_enabled),
                 "shelf_edge_tab" => c.shelf_edge_tab = flag(value, c.shelf_edge_tab),
                 "notification_banners" => c.notification_banners = flag(value, c.notification_banners),
                 "focus_mode" => c.focus_mode = flag(value, c.focus_mode),
@@ -337,7 +341,7 @@ impl Config {
         t.push_str(&format!("battery_percent = {}\nshow_brightness = {}\nshow_notifications = {}\nshow_clipboard = {}\nbar_autohide = {}\n\n", b(self.battery_percent), b(self.show_brightness), b(self.show_notifications), b(self.show_clipboard), b(self.bar_autohide)));
         t.push_str(&format!("clipboard_history = {}\nclipboard_images = {}\n\n", b(self.clipboard_history), b(self.clipboard_images)));
         t.push_str(&format!("terminal_opacity = {}\nterminal_shell = {}\n\n", self.terminal_opacity, self.terminal_shell));
-        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nshelf_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, b(self.shelf_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
+        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nshelf_enabled = {}\nwidgets_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, b(self.shelf_enabled), b(self.widgets_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
         t
     }
 
@@ -551,5 +555,92 @@ mod tests {
         let c = Config::parse("clock_seconds = maybe\ndock_icon_size = big\n");
         assert_eq!(c.clock_seconds, Config::default().clock_seconds);
         assert_eq!(c.dock_icon_size, 48.0);
+    }
+}
+
+/// The widgets on the desktop: what the Widgets section of Settings edits and `pear-widgets` shows.
+pub mod widgets {
+    use std::path::PathBuf;
+
+    pub const KINDS: [&str; 7] = ["Clock", "Calendar", "Date", "Battery", "Stats", "Storage", "Uptime"];
+
+    /// One widget. `x` and `y` are its top-left corner as fractions of the screen; negative means "not placed yet".
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct Placement {
+        pub id: String,
+        pub kind: String,
+        pub size: String,
+        pub x: f64,
+        pub y: f64,
+    }
+
+    /// Both sizes are as wide as the Windows build's: small 170 x 170, medium 360 x 170.
+    pub fn size_of(size: &str) -> (i32, i32) {
+        if size == "Medium" { (360, 170) } else { (170, 170) }
+    }
+
+    pub fn file() -> PathBuf {
+        crate::Config::path().with_file_name("widgets")
+    }
+
+    /// One line per widget: `kind TAB size TAB x TAB y TAB id`.
+    pub fn parse(text: &str) -> Vec<Placement> {
+        text.lines()
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                if f.len() < 5 || !KINDS.contains(&f[0]) {
+                    return None;
+                }
+                Some(Placement {
+                    kind: f[0].to_string(),
+                    size: if f[1] == "Medium" { "Medium".into() } else { "Small".into() },
+                    x: f[2].parse().unwrap_or(-1.0),
+                    y: f[3].parse().unwrap_or(-1.0),
+                    id: f[4].to_string(),
+                })
+            })
+            .collect()
+    }
+
+    pub fn to_text(items: &[Placement]) -> String {
+        items.iter().map(|p| format!("{}\t{}\t{:.5}\t{:.5}\t{}\n", p.kind, p.size, p.x, p.y, p.id)).collect()
+    }
+
+    pub fn load() -> Vec<Placement> {
+        parse(&std::fs::read_to_string(file()).unwrap_or_default())
+    }
+
+    pub fn save(items: &[Placement]) {
+        let path = file();
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = path.with_extension("tmp");
+        if std::fs::write(&tmp, to_text(items)).is_ok() {
+            let _ = std::fs::rename(&tmp, path);
+        }
+    }
+
+    /// Adds a widget that has no place yet; `pear-widgets` gives it the first free spot.
+    pub fn add(kind: &str, size: &str) {
+        let mut items = load();
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        items.push(Placement { id: format!("{nanos:x}"), kind: kind.to_string(), size: size.to_string(), x: -1.0, y: -1.0 });
+        save(&items);
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn round_trips() {
+            let items = vec![
+                Placement { id: "a1".into(), kind: "Clock".into(), size: "Medium".into(), x: 0.25, y: 0.5 },
+                Placement { id: "b2".into(), kind: "Stats".into(), size: "Small".into(), x: -1.0, y: -1.0 },
+            ];
+            assert_eq!(parse(&to_text(&items)), items);
+            assert!(parse("Nonsense\tSmall\t0\t0\tx\nbad line").is_empty());
+        }
     }
 }

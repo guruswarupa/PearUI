@@ -421,6 +421,14 @@ fn desktop_page(shared: &Shared) -> gtk::Box {
     );
     group(
         &p,
+        "Widgets",
+        &card(vec![
+            switch_row(shared, "Widgets", "Clock, calendar and other cards on the desktop, above the wallpaper. Drag one to move it; right-click it to resize or remove it.", |c| c.widgets_enabled, |c, v| c.widgets_enabled = v),
+            widget_add_row(),
+        ]),
+    );
+    group(
+        &p,
         "Shelf",
         &card(vec![
             switch_row(shared, "Shelf", "A place to hold files while you gather them. Drag files onto it, go to another app, then drag them all out. Super+Shift+Y shows or hides it.", |c| c.shelf_enabled, |c, v| c.shelf_enabled = v),
@@ -689,4 +697,40 @@ pub fn pages(window: &gtk::ApplicationWindow) -> Vec<(&'static str, char, gtk::B
         ("Support", G_SUPPORT, support_page()),
         ("About", G_ABOUT, about_page()),
     ]
+}
+
+/// A row to add a widget: pick a kind and a size, press Add.
+fn widget_add_row() -> gtk::Box {
+    let kinds = gtk::StringList::new(&pear_core::widgets::KINDS);
+    let kind = gtk::DropDown::new(Some(kinds), gtk::Expression::NONE);
+    let sizes = gtk::StringList::new(&["Small", "Medium"]);
+    let size = gtk::DropDown::new(Some(sizes), gtk::Expression::NONE);
+    let add = gtk::Button::with_label("Add");
+    add.add_css_class("suggested-action");
+    {
+        let (kind, size) = (kind.clone(), size.clone());
+        add.connect_clicked(move |_| {
+            let k = pear_core::widgets::KINDS.get(kind.selected() as usize).copied().unwrap_or("Clock");
+            let s = if size.selected() == 1 { "Medium" } else { "Small" };
+            pear_core::widgets::add(k, s);
+            let mut c = pear_core::Config::load();
+            if !c.widgets_enabled {
+                c.widgets_enabled = true;
+                let _ = c.save();
+            }
+        });
+    }
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    line.set_margin_top(8);
+    line.set_margin_bottom(8);
+    line.set_margin_start(14);
+    line.set_margin_end(14);
+    let label = gtk::Label::new(Some("Add a widget"));
+    label.set_xalign(0.0);
+    label.set_hexpand(true);
+    line.append(&label);
+    for w in [kind.upcast_ref::<gtk::Widget>(), size.upcast_ref(), add.upcast_ref()] {
+        line.append(w);
+    }
+    line.upcast()
 }
