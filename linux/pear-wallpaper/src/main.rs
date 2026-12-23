@@ -36,7 +36,53 @@ fn publish_for_login(path: Option<std::path::PathBuf>) {
     });
 }
 
+/// Dynamic wallpaper (a day picture and a night picture) and Slideshow (a folder, one picture after another): this program
+/// is the one that sets the wallpaper, so it changes the chosen picture in the config and everything else follows.
+fn automatic() {
+    use std::time::{Duration, Instant};
+    let started = Instant::now();
+    let changed_at = std::cell::Cell::new(started);
+    glib::timeout_add_seconds_local(20, move || {
+        let mut config = pear_core::Config::load();
+        let wanted = match config.wallpaper_mode.as_str() {
+            "Dynamic" => {
+                let hour = glib::DateTime::now_local().map(|d| d.hour()).unwrap_or(12);
+                let day = (6..18).contains(&hour);
+                if day { config.wallpaper_day.clone() } else { config.wallpaper_night.clone() }
+            }
+            "Slideshow" => {
+                let every = Duration::from_secs_f64(config.slideshow_minutes.max(1.0) * 60.0);
+                let Some(folder) = config.slideshow_folder.clone() else { return glib::ControlFlow::Continue };
+                let mut pictures: Vec<std::path::PathBuf> = std::fs::read_dir(&folder)
+                    .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| matches!(e.to_lowercase().as_str(), "jpg" | "jpeg" | "png" | "webp" | "bmp"))).collect())
+                    .unwrap_or_default();
+                pictures.sort();
+                let current = config.wallpaper.clone();
+                let inside = current.as_ref().is_some_and(|c| pictures.contains(c));
+                if pictures.is_empty() || (inside && changed_at.get().elapsed() < every) {
+                    return glib::ControlFlow::Continue;
+                }
+                changed_at.set(Instant::now());
+                let next = match current.and_then(|c| pictures.iter().position(|p| *p == c)) {
+                    Some(i) => pictures[(i + 1) % pictures.len()].clone(),
+                    None => pictures[0].clone(),
+                };
+                Some(next)
+            }
+            _ => None,
+        };
+        if let Some(path) = wanted.filter(|p| p.is_file()) {
+            if config.wallpaper.as_ref() != Some(&path) {
+                config.wallpaper = Some(path);
+                let _ = config.save();
+            }
+        }
+        glib::ControlFlow::Continue
+    });
+}
+
 fn build(app: &gtk::Application) {
+    automatic();
     let window = gtk::ApplicationWindow::new(app);
     window.add_css_class("pear-wallpaper");
 

@@ -28,6 +28,7 @@ impl PearWm {
     pub fn refresh_desktop_config(&mut self) {
         let cfg = pear_core::Config::load();
         self.corner_actions = cfg.hot_corners.clone();
+        self.window_animations = cfg.window_animations;
         if cfg.stage_manager != self.stage_on {
             self.stage_on = cfg.stage_manager;
             if self.stage_on {
@@ -71,6 +72,7 @@ impl PearWm {
 
     /// Fires the corner's action once the pointer has stayed there a moment (so a quick brush does nothing).
     pub fn hot_corner_tick(&mut self) {
+        self.reload_shortcuts_if_changed();
         if self.locked {
             self.lock_tick();
             return;
@@ -314,7 +316,7 @@ impl PearWm {
     /// The snap area as it is drawn now: where it is on its way, and how see-through (it fades in as it glides out).
     pub fn snap_current(&self) -> Option<(Rectangle<i32, Logical>, f32)> {
         let target = self.snap_preview?;
-        let t = (self.snap_t0.elapsed().as_secs_f64() / 0.22).min(1.0);
+        let t = if self.window_animations { (self.snap_t0.elapsed().as_secs_f64() / 0.22).min(1.0) } else { 1.0 };
         let e = 1.0 - (1.0 - t).powi(3);
         let lerp = |a: i32, b: i32| (a as f64 + (b - a) as f64 * e).round() as i32;
         let f = self.snap_from;
@@ -326,7 +328,7 @@ impl PearWm {
     }
 
     pub fn snap_animating(&self) -> bool {
-        self.snap_preview.is_some() && self.snap_t0.elapsed() < Duration::from_millis(260)
+        self.window_animations && self.snap_preview.is_some() && self.snap_t0.elapsed() < Duration::from_millis(260)
     }
 
     /// The glass: a light, see-through panel with a bright edge, drawn for this size.
@@ -710,5 +712,21 @@ impl PearWm {
             press(self, *m, false);
         }
         self.needs_redraw = true;
+    }
+}
+
+impl PearWm {
+    /// Settings edits `~/.config/pear/shortcuts`; the keys in force follow it within a second.
+    fn reload_shortcuts_if_changed(&mut self) {
+        if self.shortcuts_checked.elapsed() < Duration::from_millis(1000) {
+            return;
+        }
+        self.shortcuts_checked = Instant::now();
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let modified = std::fs::metadata(std::path::Path::new(&home).join(".config/pear/shortcuts")).and_then(|m| m.modified()).ok();
+        if modified != self.shortcuts_seen {
+            self.shortcuts_seen = modified;
+            self.bindings = crate::keys::load();
+        }
     }
 }

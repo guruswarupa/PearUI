@@ -368,6 +368,7 @@ pub fn apply_icon_theme(name: &str) {
 
 thread_local! {
     static ACCENT: RefCell<String> = const { RefCell::new(String::new()) };
+    static FROSTED: Cell<bool> = const { Cell::new(true) };
 }
 
 /// Switches the accent colour (a name from `pear_core::ACCENTS`) now. Does nothing if it is already in effect.
@@ -481,6 +482,13 @@ fn refresh_frost_if_wallpaper_changed(config: &pear_core::Config) {
 pub fn watch_config(on_change: impl Fn(pear_core::Config) + 'static) {
     let load_and_notify = move |on_change: &dyn Fn(pear_core::Config)| {
         let config = pear_core::Config::load();
+        if FROSTED.with(|f| f.replace(config.frosted_glass)) != config.frosted_glass {
+            DRAWINGS.with(|d| {
+                for area in d.borrow().iter().filter_map(|w| w.upgrade()) {
+                    area.queue_draw();
+                }
+            });
+        }
         ACCENT.with(|a| {
             let hex = pear_core::accent_hex(&config.accent).to_string();
             if *a.borrow() != hex {
@@ -953,6 +961,13 @@ fn frost_at(radius: f64, dark: f64, light: f64, anchor_x: f64, anchor: f64) -> g
         cr.arc(radius, radius, radius, PI, 3.0 * FRAC_PI_2);
         cr.close_path();
         cr.clip();
+        // Frosted glass off: a plain, nearly solid colour instead of the blurred wallpaper.
+        if !FROSTED.with(Cell::get) {
+            let (r, g, b) = if is_dark() { (0.11, 0.11, 0.135) } else { (0.97, 0.97, 0.98) };
+            cr.set_source_rgba(r, g, b, if is_dark() { 0.94 } else { 0.95 });
+            let _ = cr.paint();
+            return;
+        }
         // The wallpaper as it is on the whole screen, shifted so this area shows the part behind it.
         let _ = cr.save();
         // A full-screen window shows exactly what is behind it; a smaller one is taken to sit in the middle of the screen.

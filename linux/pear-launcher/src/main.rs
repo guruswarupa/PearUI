@@ -426,7 +426,11 @@ impl Ctx {
         let keys: Vec<String> = if searching {
             self.apps.iter().filter(|a| a.haystack.contains(&query)).map(|a| a.id.clone()).collect()
         } else {
-            self.layout.borrow().items(&self.pairs())
+            let mut items = self.layout.borrow().items(&self.pairs());
+            if pear_core::Config::load().folders_first {
+                items.sort_by_key(|k| !k.starts_with("folder:")); // stable: the order inside each group stays
+            }
+            items
         };
         if keys.is_empty() {
             let none = gtk::Label::new(Some("No Results"));

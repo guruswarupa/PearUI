@@ -782,11 +782,6 @@ fn personalization_page(window: &gtk::ApplicationWindow) -> gtk::Widget {
             let _ = c.save();
         });
     }
-    let whitesur_installed = themes.iter().any(|t| t.starts_with("WhiteSur"));
-    let get_whitesur = button(if whitesur_installed { "Update" } else { "Install" }, || {
-        open_terminal_with("rm -rf /tmp/WhiteSur-icons && git clone --depth 1 https://github.com/vinceliuice/WhiteSur-icon-theme /tmp/WhiteSur-icons && /tmp/WhiteSur-icons/install.sh -d \"$HOME/.local/share/icons\" && echo && echo 'Done. Choose WhiteSur in System Settings > Personalization > Icon theme.'");
-    });
-
     // One app's own icon: pick the app, then a picture, a macOSicons icon, or back to the original.
     let apps = pear_ui::user_apps();
     let names: Vec<String> = apps.iter().map(|a| a.name().to_string()).collect();
@@ -898,6 +893,8 @@ fn personalization_page(window: &gtk::ApplicationWindow) -> gtk::Widget {
         title("Personalization").upcast(),
         section("Background").upcast(),
         crate::wallpapers::embedded(window),
+        section("Automatic").upcast(),
+        pear_settings::automatic_wallpaper_section(window).upcast(),
         section("Appearance").upcast(),
         group(&[row("display-brightness-symbolic", "Choose your mode", "Light, dark, or follow the system", Some(&drop.upcast()))]).upcast(),
         section("Accent colour").upcast(),
@@ -905,9 +902,10 @@ fn personalization_page(window: &gtk::ApplicationWindow) -> gtk::Widget {
         section("Icon theme").upcast(),
         group(&[
             row("applications-graphics-symbolic", "Icon theme", &format!("{} installed. Changes the Dock, All Apps, search and Settings.", themes.len()), Some(&icon_drop.upcast())),
-            row("folder-download-symbolic", "WhiteSur icons", "The macOS-style icon theme (downloads from GitHub, about 100 MB)", Some(&get_whitesur.upcast())),
         ])
         .upcast(),
+        section("Icon packs").upcast(),
+        icon_pack_group(&themes),
         section("App icons").upcast(),
         group(&[app_row, buttons]).upcast(),
         overrides.upcast(),
@@ -1432,3 +1430,32 @@ mod tests {
     }
 }
 
+
+/// One row per icon pack that can be installed, or used when it already is.
+fn icon_pack_group(installed: &[String]) -> gtk::Widget {
+    let current = pear_core::Config::load().icon_theme;
+    let rows: Vec<gtk::Box> = pear_core::ICON_PACKS
+        .iter()
+        .map(|pack| {
+            let theme = pear_core::icon_pack_theme(pack, installed);
+            let label = match (&theme, theme.as_deref() == Some(current.as_str())) {
+                (Some(_), true) => "In use",
+                (Some(_), false) => "Use",
+                (None, _) => "Install",
+            };
+            let (command, t) = (pack.command, theme.clone());
+            let b = button(label, move || match &t {
+                Some(name) => {
+                    let mut c = pear_core::Config::load();
+                    c.icon_theme = name.clone();
+                    let _ = c.save();
+                }
+                None => open_terminal_with(command),
+            });
+            b.set_sensitive(theme.is_none() || theme.as_deref() != Some(current.as_str()));
+            let about = if theme.is_some() { format!("{} (installed)", pack.about) } else { pack.about.to_string() };
+            row("folder-download-symbolic", pack.name, &about, Some(&b.upcast()))
+        })
+        .collect();
+    group(&rows).upcast()
+}

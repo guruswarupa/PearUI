@@ -4,11 +4,10 @@
 //! Same ten pages as the Windows Settings: General, Menu Bar, Dock, Desktop & Stage, Wallpaper,
 //! Launcher, Shortcuts, Performance, Support and About. Settings that already work are wired to
 //! `~/.config/pear/config`, which the bar, Dock and wallpaper watch, so a change shows at once.
-//! Settings whose feature is not built yet are listed, greyed out, with "Coming soon".
 
 use std::{cell::RefCell, rc::Rc};
 
-use gtk4::{self as gtk, gio, glib, prelude::*};
+use gtk4::{self as gtk, gdk, gio, glib, prelude::*};
 use pear_core::Config;
 
 type Shared = Rc<RefCell<Config>>;
@@ -154,19 +153,6 @@ fn spin_row(
     row(title, subtitle, Some(spin.upcast_ref()))
 }
 
-/// A setting whose feature is not built yet: shown, greyed out, with a badge.
-fn soon_row(title: &str, subtitle: &str) -> gtk::Box {
-    let badge = gtk::Label::new(Some("Coming soon"));
-    badge.add_css_class("badge");
-    let r = row(title, subtitle, Some(badge.upcast_ref()));
-    r.set_opacity(0.55);
-    r
-}
-
-fn soon_card(rows: &[(&str, &str)]) -> gtk::Box {
-    card(rows.iter().map(|(t, s)| soon_row(t, s)).collect())
-}
-
 // ---- pages -----------------------------------------------------------------------------------
 
 fn theme_row(shared: &Shared) -> gtk::Box {
@@ -194,19 +180,11 @@ fn general_page(shared: &Shared) -> gtk::Box {
     let swatches = pear_ui::accent_swatches();
     rows.extend([
         row("Accent colour", "The colour of selections, switches and highlights in every PearUI app.", Some(swatches.upcast_ref())),
-        soon_row("Frosted glass", "Blur behind the bar, Dock and windows."),
+        switch_row(shared, "Frosted glass", "Panels (the bar, Dock, windows) show the blurred wallpaper. Off makes them a plain, nearly solid colour.", |c| c.frosted_glass, |c, v| c.frosted_glass = v),
     ]);
     group(&p, "Appearance", &card(rows));
     group(&p, "Efficiency", &card(vec![efficiency_row(shared)]));
-    group(
-        &p,
-        "System",
-        &soon_card(&[
-            ("Efficiency mode", "Lighter on battery: slower refresh and no animations."),
-            ("Language", "The language PearUI's own windows use."),
-            ("Check for updates", "Look for a newer PearUI automatically."),
-        ]),
-    );
+    group(&p, "System", &card(vec![language_row(shared), updates_row()]));
     p
 }
 
@@ -265,11 +243,14 @@ fn menubar_page(shared: &Shared) -> gtk::Box {
     );
     group(
         &p,
-        "More",
-        &soon_card(&[
-            ("Disks, input source and privacy indicators", "Extra items on the right of the bar."),
-            ("Item order and hidden items", "Rearrange or tuck away bar items."),
-            ("Show on all displays", ""),
+        "Items",
+        &card(vec![
+            switch_row(shared, "Wi-Fi", "The network icon.", |c| c.bar_show_wifi, |c, v| c.bar_show_wifi = v),
+            switch_row(shared, "Bluetooth", "The Bluetooth icon.", |c| c.bar_show_bluetooth, |c, v| c.bar_show_bluetooth = v),
+            switch_row(shared, "Sound", "The volume icon.", |c| c.bar_show_sound, |c, v| c.bar_show_sound = v),
+            switch_row(shared, "Removable disks", "A disk icon while a USB stick or card is plugged in; click it to open or eject.", |c| c.bar_show_disks, |c, v| c.bar_show_disks = v),
+            switch_row(shared, "Input source", "The keyboard layout (US, DE ...).", |c| c.bar_show_input, |c, v| c.bar_show_input = v),
+            switch_row(shared, "Privacy indicators", "A dot while a program is using the microphone (orange) or a camera (green).", |c| c.bar_show_privacy, |c, v| c.bar_show_privacy = v),
         ]),
     );
     p
@@ -392,6 +373,20 @@ fn dock_page(shared: &Shared, window: &gtk::ApplicationWindow) -> gtk::Box {
         ]),
     );
 
+    let packs = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    packs.add_css_class("card");
+    fill_icon_packs(&packs);
+    {
+        // installed in Terminal: the list is read again when this window is looked at again
+        let packs = packs.clone();
+        window.connect_is_active_notify(move |w| {
+            if w.is_active() {
+                fill_icon_packs(&packs);
+            }
+        });
+    }
+    group(&p, "Icon pack", &packs);
+
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
     list.add_css_class("card");
     refill_pinned(&list, shared);
@@ -461,7 +456,6 @@ fn desktop_page(shared: &Shared) -> gtk::Box {
             }),
         ]),
     );
-    group(&p, "Extras", &soon_card(&[("The Shelf", "Hold files while you gather them."), ("Widgets", "Clock, calendar and system stats on the desktop.")]));
     p
 }
 
@@ -528,30 +522,26 @@ fn wallpaper_page(shared: &Shared, window: &gtk::ApplicationWindow) -> gtk::Box 
     buttons.append(&reset);
     p.append(&buttons);
 
-    group(
-        &p,
-        "",
-        &soon_card(&[("Dynamic wallpaper", "Change with the time of day."), ("Slideshow", "Rotate through a folder of pictures.")]),
-    );
+    group(&p, "Automatic", &automatic_wallpaper_card(shared, window));
     p
 }
 
-fn launcher_page() -> gtk::Box {
+fn launcher_page(shared: &Shared, window: &gtk::ApplicationWindow) -> gtk::Box {
     let p = page("Launcher");
     group(
         &p,
         "Search and All Apps",
-        &soon_card(&[
-            ("Search shortcut", "The keys that open search. Alt+Space on Windows."),
-            ("Search files", "Include documents and folders in results."),
-            ("All Apps shortcut", "The keys that open All Apps."),
-            ("Folders first", "Show app folders before apps in All Apps."),
+        &card(vec![
+            shortcut_row(window, "Search shortcut", "The keys that open search.", "search", &["Super+S", "Alt+Space"]),
+            shortcut_row(window, "All Apps shortcut", "The keys that open All Apps (tapping Super on its own does too).", "allapps", &["Alt+F1"]),
+            switch_row(shared, "Search files", "Include documents and folders in search results.", |c| c.search_files, |c, v| c.search_files = v),
+            switch_row(shared, "Folders first", "Show app folders before apps in All Apps.", |c| c.folders_first, |c, v| c.folders_first = v),
         ]),
     );
     p
 }
 
-fn shortcuts_page() -> gtk::Box {
+fn shortcuts_page(window: &gtk::ApplicationWindow) -> gtk::Box {
     let p = page("Shortcuts");
     let keys = |text: &str| {
         let l = gtk::Label::new(Some(text));
@@ -570,7 +560,11 @@ fn shortcuts_page() -> gtk::Box {
             row("Control Center", "", Some(&keys("Super + A"))),
             row("Notifications", "", Some(&keys("Super + N"))),
             row("Settings", "", Some(&keys("Super + I"))),
-            row("Force Quit", "", Some(&keys("Ctrl + Shift + Esc"))),
+            row("Activity Monitor", "", Some(&keys("Ctrl + Shift + Esc"))),
+            row("Mission Control", "", Some(&keys("Super + Tab   or   F3"))),
+            row("Lock the screen", "", Some(&keys("Super + L"))),
+            row("Snap layouts", "Or rest on the green button of a window", Some(&keys("Super + Z"))),
+            row("The Shelf", "Turn it on in Desktop & Stage", Some(&keys("Super + Shift + Y"))),
             row("Screenshot", "Needs grim and slurp", Some(&keys("Super + Shift + S"))),
         ]),
     );
@@ -604,23 +598,42 @@ fn shortcuts_page() -> gtk::Box {
     );
     group(
         &p,
-        "Your own",
-        &soon_card(&[
-            ("Record your own shortcuts", "For now: add lines such as \"Ctrl+Alt+K = open firefox\" to ~/.config/pear/shortcuts."),
-            ("Terminal keys", "New tab, copy, paste, zoom and history."),
+        "Terminal",
+        &card(vec![
+            row("New tab", "", Some(&keys("Ctrl + Shift + T"))),
+            row("Close tab", "", Some(&keys("Ctrl + Shift + W"))),
+            row("Next / previous tab", "", Some(&keys("Ctrl + Tab / Ctrl + Shift + Tab"))),
+            row("Copy / paste", "", Some(&keys("Ctrl + Shift + C / V"))),
+            row("Make text bigger / smaller / actual size", "", Some(&keys("Ctrl + = / - / 0"))),
+            row("Show history", "", Some(&keys("Ctrl + Shift + H"))),
+            row("Clear the screen", "", Some(&keys("Ctrl + K"))),
         ]),
     );
+    let own = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    own.add_css_class("card");
+    fill_own_shortcuts(&own);
+    group(&p, "Your own", &own);
+    let add = gtk::Button::with_label("Add a shortcut\u{2026}");
+    add.add_css_class("flat-btn");
+    add.set_halign(gtk::Align::Start);
+    add.set_margin_start(24);
+    add.set_margin_top(10);
+    {
+        let (own, window) = (own.clone(), window.clone());
+        add.connect_clicked(move |_| add_shortcut_dialog(&window, &own));
+    }
+    p.append(&add);
     p
 }
 
-fn performance_page() -> gtk::Box {
+fn performance_page(shared: &Shared) -> gtk::Box {
     let p = page("Performance");
     group(
         &p,
         "Power",
-        &soon_card(&[
-            ("Efficiency mode", "Check the network, battery and windows less often."),
-            ("Window animations", "Turn animations off to save power."),
+        &card(vec![
+            efficiency_row(shared),
+            switch_row(shared, "Window animations", "The genie when a window is minimized and the glass when snapping. Off saves power.", |c| c.window_animations, |c, v| c.window_animations = v),
         ]),
     );
     p
@@ -693,9 +706,9 @@ pub fn pages(window: &gtk::ApplicationWindow) -> Vec<(&'static str, char, gtk::B
         ("Dock", G_DOCK, dock_page(&shared, window)),
         ("Desktop & Stage", G_DESKTOP, desktop_page(&shared)),
         ("Wallpaper", G_WALLPAPER, wallpaper_page(&shared, window)),
-        ("Launcher", G_LAUNCHER, launcher_page()),
-        ("Shortcuts", G_SHORTCUTS, shortcuts_page()),
-        ("Performance", G_PERFORMANCE, performance_page()),
+        ("Launcher", G_LAUNCHER, launcher_page(&shared, window)),
+        ("Shortcuts", G_SHORTCUTS, shortcuts_page(window)),
+        ("Performance", G_PERFORMANCE, performance_page(&shared)),
         ("Support", G_SUPPORT, support_page()),
         ("About", G_ABOUT, about_page()),
     ]
@@ -752,4 +765,357 @@ fn efficiency_row(shared: &Shared) -> gtk::Box {
         update(&shared, |c| c.efficiency_mode = mode.to_string());
     });
     row("Efficiency mode", "PearUI checks things less often, to save power. Auto: while the battery is low or Battery saver is on.", Some(drop.upcast_ref()))
+}
+
+/// The icon pack in use (a dropdown of what is installed) and the packs that can be installed.
+fn fill_icon_packs(card: &gtk::Box) {
+    while let Some(c) = card.first_child() {
+        card.remove(&c);
+    }
+    let installed = pear_core::icon_themes();
+    let current = pear_core::Config::load().icon_theme;
+    let mut names = vec!["System default".to_string()];
+    names.extend(installed.iter().cloned());
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let drop = gtk::DropDown::new(Some(gtk::StringList::new(&refs)), gtk::Expression::NONE);
+    drop.set_selected(installed.iter().position(|t| *t == current).map(|i| i as u32 + 1).unwrap_or(0));
+    {
+        let installed = installed.clone();
+        drop.connect_selected_notify(move |d| {
+            let mut c = pear_core::Config::load();
+            c.icon_theme = match d.selected() {
+                0 => String::new(),
+                n => installed.get(n as usize - 1).cloned().unwrap_or_default(),
+            };
+            let _ = c.save();
+        });
+    }
+    card.append(&row("Icon pack", &format!("{} installed. Changes the Dock, All Apps, search and Settings.", installed.len()), Some(drop.upcast_ref())));
+    for pack in pear_core::ICON_PACKS.iter() {
+        let theme = pear_core::icon_pack_theme(pack, &installed);
+        let button = gtk::Button::with_label(match (&theme, theme.as_deref() == Some(current.as_str())) {
+            (Some(_), true) => "In use",
+            (Some(_), false) => "Use",
+            (None, _) => "Install",
+        });
+        button.set_sensitive(theme.as_deref() != Some(current.as_str()) || theme.is_none());
+        {
+            let (theme, command) = (theme.clone(), pack.command);
+            let card = card.clone();
+            button.connect_clicked(move |_| match &theme {
+                Some(t) => {
+                    let mut c = pear_core::Config::load();
+                    c.icon_theme = t.clone();
+                    let _ = c.save();
+                    fill_icon_packs(&card);
+                }
+                None => pear_core::run_in_terminal(command),
+            });
+        }
+        let note = if theme.is_some() { format!("{} (installed)", pack.about) } else { pack.about.to_string() };
+        card.append(&row(pack.name, &note, Some(button.upcast_ref())));
+    }
+}
+
+// ---- General: language and updates ----------------------------------------------------------------
+
+fn language_row(shared: &Shared) -> gtk::Box {
+    let mut names = vec!["System".to_string()];
+    names.extend(pear_core::loc::LANGUAGES.iter().map(|(_, n)| n.to_string()));
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let drop = gtk::DropDown::new(Some(gtk::StringList::new(&refs)), gtk::Expression::NONE);
+    let current = shared.borrow().language.clone();
+    drop.set_selected(pear_core::loc::LANGUAGES.iter().position(|(c, _)| *c == current).map(|i| i as u32 + 1).unwrap_or(0));
+    let shared = shared.clone();
+    drop.connect_selected_notify(move |d| {
+        let code = match d.selected() {
+            0 => "System".to_string(),
+            n => pear_core::loc::LANGUAGES.get(n as usize - 1).map(|(c, _)| c.to_string()).unwrap_or_default(),
+        };
+        update(&shared, |c| c.language = code.clone());
+        pear_core::loc::set(&code);
+    });
+    row("Language", "The language of PearUI's menus, windows and settings.", Some(drop.upcast_ref()))
+}
+
+fn updates_row() -> gtk::Box {
+    let b = gtk::Button::with_label("Open");
+    b.add_css_class("flat-btn");
+    b.connect_clicked(|_| pear_core::spawn_sibling_with("pear-system", &["settings", "update"]));
+    row("Check for updates", "PearUI is updated with the rest of the system, from its package repository.", Some(b.upcast_ref()))
+}
+
+// ---- Wallpaper: dynamic and slideshow ---------------------------------------------------------------
+
+fn path_button(window: &gtk::ApplicationWindow, shared: &Shared, folder: bool, get: fn(&Config) -> Option<std::path::PathBuf>, set: fn(&mut Config, Option<std::path::PathBuf>)) -> gtk::Button {
+    let name = move |c: &Config| get(c).and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())).unwrap_or_else(|| "Choose\u{2026}".into());
+    let b = gtk::Button::with_label(&name(&shared.borrow()));
+    b.add_css_class("flat-btn");
+    let (window, shared2) = (window.clone(), shared.clone());
+    b.connect_clicked(move |b| {
+        let dialog = gtk::FileDialog::builder().title(if folder { "Choose a folder" } else { "Choose a picture" }).modal(true).build();
+        if !folder {
+            let filter = gtk::FileFilter::new();
+            filter.add_mime_type("image/*");
+            let filters = gio::ListStore::new::<gtk::FileFilter>();
+            filters.append(&filter);
+            dialog.set_filters(Some(&filters));
+        }
+        let (shared, b) = (shared2.clone(), b.clone());
+        let done = move |result: Result<gio::File, glib::Error>| {
+            if let Some(path) = result.ok().and_then(|f| f.path()) {
+                update(&shared, |c| set(c, Some(path.clone())));
+                b.set_label(&name(&shared.borrow()));
+            }
+        };
+        if folder {
+            dialog.select_folder(Some(&window), gio::Cancellable::NONE, done);
+        } else {
+            dialog.open(Some(&window), gio::Cancellable::NONE, done);
+        }
+    });
+    b
+}
+
+fn automatic_wallpaper_card(shared: &Shared, window: &gtk::ApplicationWindow) -> gtk::Box {
+    let labels = gtk::StringList::new(&["Fixed", "Dynamic", "Slideshow"]);
+    let drop = gtk::DropDown::new(Some(labels), gtk::Expression::NONE);
+    drop.set_selected(match shared.borrow().wallpaper_mode.as_str() {
+        "Dynamic" => 1,
+        "Slideshow" => 2,
+        _ => 0,
+    });
+    {
+        let shared = shared.clone();
+        drop.connect_selected_notify(move |d| {
+            let mode = ["Fixed", "Dynamic", "Slideshow"].get(d.selected() as usize).copied().unwrap_or("Fixed");
+            update(&shared, |c| c.wallpaper_mode = mode.to_string());
+        });
+    }
+    card(vec![
+        row("Change the wallpaper", "Fixed: the picture chosen above. Dynamic: a day picture from 6:00 and a night picture from 18:00. Slideshow: a folder, one picture after another.", Some(drop.upcast_ref())),
+        row("Day picture", "Dynamic: shown from 6:00 to 18:00.", Some(path_button(window, shared, false, |c| c.wallpaper_day.clone(), |c, p| c.wallpaper_day = p).upcast_ref())),
+        row("Night picture", "Dynamic: shown from 18:00 to 6:00.", Some(path_button(window, shared, false, |c| c.wallpaper_night.clone(), |c, p| c.wallpaper_night = p).upcast_ref())),
+        row("Slideshow folder", "The pictures in it are shown in turn.", Some(path_button(window, shared, true, |c| c.slideshow_folder.clone(), |c, p| c.slideshow_folder = p).upcast_ref())),
+        spin_row(shared, "Change every", "Slideshow: minutes between pictures.", (1.0, 1440.0, 1.0), |c| c.slideshow_minutes, |c, v| c.slideshow_minutes = v),
+    ])
+}
+
+// ---- Shortcuts: your own, and rebinding the Launcher's ---------------------------------------------
+
+fn shortcuts_file() -> std::path::PathBuf {
+    pear_core::Config::path().with_file_name("shortcuts")
+}
+
+fn shortcut_lines() -> Vec<String> {
+    std::fs::read_to_string(shortcuts_file()).unwrap_or_default().lines().map(str::to_string).collect()
+}
+
+fn save_shortcut_lines(lines: &[String]) {
+    let path = shortcuts_file();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(path, lines.join("\n") + if lines.is_empty() { "" } else { "\n" });
+}
+
+fn line_action(line: &str) -> Option<(&str, &str)> {
+    let line = line.trim();
+    if line.is_empty() || line.starts_with('#') {
+        return None;
+    }
+    line.split_once('=').map(|(k, a)| (k.trim(), a.trim()))
+}
+
+/// The keys of a key press as a shortcut ("Ctrl+Alt+K"), or None while only modifiers are down.
+fn chord_of(key: gdk::Key, state: gdk::ModifierType) -> Option<String> {
+    let name = key.name()?.to_string();
+    if matches!(name.as_str(), "Control_L" | "Control_R" | "Shift_L" | "Shift_R" | "Alt_L" | "Alt_R" | "Super_L" | "Super_R" | "Meta_L" | "Meta_R" | "ISO_Level3_Shift" | "Caps_Lock") {
+        return None;
+    }
+    let mut parts: Vec<String> = Vec::new();
+    if state.contains(gdk::ModifierType::CONTROL_MASK) {
+        parts.push("Ctrl".into());
+    }
+    if state.contains(gdk::ModifierType::ALT_MASK) {
+        parts.push("Alt".into());
+    }
+    if state.contains(gdk::ModifierType::SHIFT_MASK) {
+        parts.push("Shift".into());
+    }
+    if state.contains(gdk::ModifierType::SUPER_MASK) {
+        parts.push("Super".into());
+    }
+    parts.push(if name.len() == 1 { name.to_uppercase() } else { name });
+    Some(parts.join("+"))
+}
+
+/// A small window that waits for a key combination.
+fn record_keys(parent: &gtk::ApplicationWindow, done: impl Fn(String) + 'static) {
+    let win = gtk::Window::new();
+    win.set_transient_for(Some(parent));
+    win.set_modal(true);
+    win.set_title(Some("Record a shortcut"));
+    win.set_default_size(340, 120);
+    let label = gtk::Label::new(Some("Press the keys you want\u{2026}\nEsc to cancel"));
+    label.set_justify(gtk::Justification::Center);
+    label.set_margin_top(30);
+    label.set_margin_bottom(30);
+    win.set_child(Some(&label));
+    let keys = gtk::EventControllerKey::new();
+    {
+        let win = win.clone();
+        keys.connect_key_pressed(move |_, key, _, state| {
+            if key == gdk::Key::Escape && !state.intersects(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::ALT_MASK | gdk::ModifierType::SUPER_MASK) {
+                win.close();
+                return glib::Propagation::Stop;
+            }
+            if let Some(chord) = chord_of(key, state) {
+                win.close();
+                done(chord);
+            }
+            glib::Propagation::Stop
+        });
+    }
+    win.add_controller(keys);
+    win.present();
+}
+
+/// A shortcut for one of the built-in actions: shows the keys now in use, and a button to record other ones.
+fn shortcut_row(window: &gtk::ApplicationWindow, title: &str, subtitle: &str, action: &'static str, defaults: &'static [&'static str]) -> gtk::Box {
+    let current = || {
+        shortcut_lines().iter().find_map(|l| line_action(l).filter(|(_, a)| *a == action).map(|(k, _)| k.to_string())).unwrap_or_else(|| defaults.join("  or  "))
+    };
+    let shown = gtk::Label::new(Some(&current()));
+    shown.add_css_class("keys");
+    let button = gtk::Button::with_label("Change\u{2026}");
+    button.add_css_class("flat-btn");
+    {
+        let (window, shown) = (window.clone(), shown.clone());
+        button.connect_clicked(move |_| {
+            let shown = shown.clone();
+            record_keys(&window, move |chord| {
+                let mut lines: Vec<String> = shortcut_lines().into_iter().filter(|l| line_action(l).is_none_or(|(_, a)| a != action)).collect();
+                // the built-in keys of this action go away, then the new ones are added
+                for d in defaults {
+                    if !d.eq_ignore_ascii_case(&chord) {
+                        lines.retain(|l| line_action(l).is_none_or(|(k, _)| !k.eq_ignore_ascii_case(d)));
+                        lines.push(format!("{d} ="));
+                    }
+                }
+                lines.retain(|l| line_action(l).is_none_or(|(k, _)| !k.eq_ignore_ascii_case(&chord)));
+                lines.push(format!("{chord} = {action}"));
+                save_shortcut_lines(&lines);
+                shown.set_text(&chord);
+            });
+        });
+    }
+    let reset = gtk::Button::with_label("Reset");
+    reset.add_css_class("flat-btn");
+    {
+        let shown = shown.clone();
+        reset.connect_clicked(move |_| {
+            let lines: Vec<String> = shortcut_lines()
+                .into_iter()
+                .filter(|l| line_action(l).is_none_or(|(k, a)| a != action && !(a.is_empty() && defaults.iter().any(|d| d.eq_ignore_ascii_case(k)))))
+                .collect();
+            save_shortcut_lines(&lines);
+            shown.set_text(&defaults.join("  or  "));
+        });
+    }
+    let controls = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    controls.append(&shown);
+    controls.append(&button);
+    controls.append(&reset);
+    row(title, subtitle, Some(controls.upcast_ref()))
+}
+
+fn fill_own_shortcuts(list: &gtk::Box) {
+    while let Some(c) = list.first_child() {
+        list.remove(&c);
+    }
+    let built_in = ["search", "allapps"];
+    let mut any = false;
+    for (i, line) in shortcut_lines().iter().enumerate() {
+        let Some((keys, action)) = line_action(line) else { continue };
+        if action.is_empty() || built_in.contains(&action.split_whitespace().next().unwrap_or("")) {
+            continue;
+        }
+        any = true;
+        let remove = gtk::Button::with_label("Remove");
+        remove.add_css_class("flat-btn");
+        {
+            let (list, i) = (list.clone(), i);
+            remove.connect_clicked(move |_| {
+                let mut lines = shortcut_lines();
+                if i < lines.len() {
+                    lines.remove(i);
+                }
+                save_shortcut_lines(&lines);
+                fill_own_shortcuts(&list);
+            });
+        }
+        list.append(&row(keys, action, Some(remove.upcast_ref())));
+    }
+    if !any {
+        list.append(&row("Nothing yet", "Add shortcuts that open a program or run a command.", None));
+    }
+}
+
+fn add_shortcut_dialog(parent: &gtk::ApplicationWindow, list: &gtk::Box) {
+    let win = gtk::Window::new();
+    win.set_transient_for(Some(parent));
+    win.set_modal(true);
+    win.set_title(Some("New shortcut"));
+    win.set_default_size(420, 200);
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    for f in [gtk::Widget::set_margin_top, gtk::Widget::set_margin_bottom, gtk::Widget::set_margin_start, gtk::Widget::set_margin_end] {
+        f(body.upcast_ref(), 18);
+    }
+    let chord = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let keys_button = gtk::Button::with_label("Record keys\u{2026}");
+    {
+        let (parent, chord, win, keys_button) = (parent.clone(), chord.clone(), win.clone(), keys_button.clone());
+        keys_button.clone().connect_clicked(move |_| {
+            let (chord, keys_button) = (chord.clone(), keys_button.clone());
+            let _ = &win;
+            record_keys(&parent, move |c| {
+                keys_button.set_label(&c);
+                *chord.borrow_mut() = c;
+            });
+        });
+    }
+    let action = gtk::Entry::new();
+    action.set_placeholder_text(Some("open firefox   or   run notify-send hi   or   a built-in action like terminal"));
+    let save = gtk::Button::with_label("Add");
+    save.add_css_class("suggested-action");
+    save.set_halign(gtk::Align::End);
+    {
+        let (win, list, chord, action) = (win.clone(), list.clone(), chord.clone(), action.clone());
+        save.connect_clicked(move |_| {
+            let (c, a) = (chord.borrow().clone(), action.text().trim().to_string());
+            if c.is_empty() || a.is_empty() {
+                return;
+            }
+            let mut lines = shortcut_lines();
+            lines.retain(|l| line_action(l).is_none_or(|(k, _)| !k.eq_ignore_ascii_case(&c)));
+            lines.push(format!("{c} = {a}"));
+            save_shortcut_lines(&lines);
+            fill_own_shortcuts(&list);
+            win.close();
+        });
+    }
+    body.append(&gtk::Label::new(Some("Keys")));
+    body.append(&keys_button);
+    body.append(&gtk::Label::new(Some("What it does")));
+    body.append(&action);
+    body.append(&save);
+    win.set_child(Some(&body));
+    win.present();
+}
+
+/// "Change the wallpaper: Fixed, Dynamic or Slideshow", for the Personalization page of System Settings.
+pub fn automatic_wallpaper_section(window: &gtk::ApplicationWindow) -> gtk::Box {
+    let shared: Shared = Rc::new(RefCell::new(Config::load()));
+    automatic_wallpaper_card(&shared, window)
 }
