@@ -4,7 +4,7 @@
 //!
 //! The list is `~/.config/pear/widgets` (see `pear_core::widgets`); it is watched, so Settings changes show at once.
 
-use std::{cell::{Cell, RefCell}, rc::Rc, time::Duration};
+use std::{cell::{Cell, RefCell}, rc::Rc, time::{Duration, Instant}};
 
 use gtk4::{self as gtk, gdk, gio, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
@@ -407,8 +407,284 @@ fn uptime(_medium: bool) -> Content {
     Content { root: root.upcast(), update, seconds: 30 }
 }
 
+fn year(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, big, sub) = (label("YEAR", "wd-label"), label("", "wd-big"), label("", "wd-sub"));
+    sub.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    sub.set_max_width_chars(22);
+    let level = Rc::new(Cell::new(0.0));
+    let b = bar(level.clone());
+    for w in [title.upcast_ref::<gtk::Widget>(), big.upcast_ref(), b.upcast_ref(), sub.upcast_ref()] {
+        root.append(w);
+    }
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let dt = now();
+        let total = if days_in_month(dt.year(), 2) == 29 { 366.0 } else { 365.0 };
+        let day = dt.day_of_year() as f64;
+        big.set_text(&format!("{:.0}%", day / total * 100.0));
+        level.set(day / total);
+        sub.set_text(&format!("{:.0} days left in {}", total - day, dt.year()));
+        b.queue_draw();
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 300 }
+}
+
+fn net_bytes() -> (f64, f64) {
+    let (mut rx, mut tx) = (0.0, 0.0);
+    for line in std::fs::read_to_string("/proc/net/dev").unwrap_or_default().lines().skip(2) {
+        let Some((iface, rest)) = line.split_once(':') else { continue };
+        if iface.trim() == "lo" {
+            continue;
+        }
+        let f: Vec<f64> = rest.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+        if f.len() >= 9 {
+            rx += f[0];
+            tx += f[8];
+        }
+    }
+    (rx, tx)
+}
+
+fn rate(bytes_per_second: f64) -> String {
+    if bytes_per_second >= 1e6 { format!("{:.1} MB/s", bytes_per_second / 1e6) } else { format!("{:.0} KB/s", bytes_per_second / 1e3) }
+}
+
+fn network(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, down, up) = (label("NETWORK", "wd-label"), label("", "wd-mid"), label("", "wd-mid"));
+    let (dsub, usub) = (label("Download", "wd-sub"), label("Upload", "wd-sub"));
+    for w in [title.upcast_ref::<gtk::Widget>(), down.upcast_ref(), dsub.upcast_ref(), up.upcast_ref(), usub.upcast_ref()] {
+        root.append(w);
+    }
+    let last = Cell::new((net_bytes(), Instant::now()));
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let ((rx0, tx0), at) = last.get();
+        let (rx, tx) = net_bytes();
+        let dt = at.elapsed().as_secs_f64().max(0.2);
+        down.set_text(&rate((rx - rx0).max(0.0) / dt));
+        up.set_text(&rate((tx - tx0).max(0.0) / dt));
+        last.set(((rx, tx), Instant::now()));
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 2 }
+}
+
+fn speed_test(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, big, sub) = (label("SPEED TEST", "wd-label"), label("\u{2014}", "wd-big"), label("Press Start. Downloads 25 MB from Cloudflare.", "wd-sub"));
+    sub.set_wrap(true);
+    let start = gtk::Button::with_label("Start");
+    start.add_css_class("suggested-action");
+    start.set_halign(gtk::Align::Start);
+    for w in [title.upcast_ref::<gtk::Widget>(), big.upcast_ref(), sub.upcast_ref(), start.upcast_ref()] {
+        root.append(w);
+    }
+    {
+        let (big, sub, start) = (big.clone(), sub.clone(), start.clone());
+        start.clone().connect_clicked(move |_| {
+            start.set_sensitive(false);
+            big.set_text("\u{2026}");
+            sub.set_text("Testing\u{2026}");
+            let (big, sub, start) = (big.clone(), sub.clone(), start.clone());
+            glib::spawn_future_local(async move {
+                let result = gio::spawn_blocking(|| {
+                    let out = std::process::Command::new("curl")
+                        .args(["-s", "-o", "/dev/null", "--max-time", "30", "-w", "%{speed_download} %{time_connect}", "https://speed.cloudflare.com/__down?bytes=25000000"])
+                        .output()
+                        .ok()?;
+                    let text = String::from_utf8_lossy(&out.stdout).to_string();
+                    let mut it = text.split_whitespace();
+                    let speed: f64 = it.next()?.parse().ok()?;
+                    let connect: f64 = it.next()?.parse().ok()?;
+                    (speed > 0.0).then_some((speed * 8.0 / 1e6, connect * 1000.0))
+                })
+                .await
+                .ok()
+                .flatten();
+                match result {
+                    Some((mbps, ms)) => {
+                        big.set_text(&format!("{mbps:.0} Mbps"));
+                        sub.set_text(&format!("Download \u{2022} {ms:.0} ms to connect"));
+                    }
+                    None => {
+                        big.set_text("\u{2014}");
+                        sub.set_text("The test could not run (no network?).");
+                    }
+                }
+                start.set_sensitive(true);
+            });
+        });
+    }
+    let update: Rc<dyn Fn()> = Rc::new(|| {});
+    Content { root: root.upcast(), update, seconds: 3600 }
+}
+
+/// The Weather widget: the city from Settings, the forecast from Open-Meteo (open-meteo.com, no account or key). Only the city
+/// name goes to the geocoding service, then the coordinates it gave back go to the forecast service; every 20 minutes at most.
+fn weather(medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (place, big, sub) = (label("WEATHER", "wd-label"), label("\u{2026}", "wd-big"), label("", "wd-sub"));
+    sub.set_wrap(true);
+    let days = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+    for w in [place.upcast_ref::<gtk::Widget>(), big.upcast_ref(), sub.upcast_ref()] {
+        root.append(w);
+    }
+    if medium {
+        root.append(&days);
+    }
+    let last: Rc<Cell<Option<Instant>>> = Rc::new(Cell::new(None));
+    let busy = Rc::new(Cell::new(false));
+    let update: Rc<dyn Fn()> = {
+        let (place, big, sub, days, last, busy) = (place.clone(), big.clone(), sub.clone(), days.clone(), last.clone(), busy.clone());
+        Rc::new(move || {
+            let config = pear_core::Config::load();
+            let city = config.weather_city.trim().to_string();
+            if city.is_empty() {
+                place.set_text("WEATHER");
+                big.set_text("\u{2014}");
+                sub.set_text("Set a city in Settings, Desktop & Stage.");
+                return;
+            }
+            if busy.get() || last.get().is_some_and(|t| t.elapsed() < Duration::from_secs(20 * 60) && sub.text().len() > 0 && !sub.text().starts_with("Set a city")) {
+                return;
+            }
+            busy.set(true);
+            let fahrenheit = match config.weather_units.as_str() {
+                "Metric" => false,
+                "Imperial" => true,
+                _ => std::env::var("LANG").unwrap_or_default().starts_with("en_US"),
+            };
+            let (place, big, sub, days, last, busy) = (place.clone(), big.clone(), sub.clone(), days.clone(), last.clone(), busy.clone());
+            glib::spawn_future_local(async move {
+                let report = gio::spawn_blocking(move || fetch_weather(&city, fahrenheit)).await.ok().flatten();
+                busy.set(false);
+                match report {
+                    Some(r) => {
+                        last.set(Some(Instant::now()));
+                        place.set_text(&r.place.to_uppercase());
+                        big.set_text(&format!("{} {:.0}\u{00B0}", weather_symbol(r.code, r.day), r.temp));
+                        sub.set_text(&format!("{}  H:{:.0}\u{00B0} L:{:.0}\u{00B0}", weather_text(r.code), r.high, r.low));
+                        while let Some(c) = days.first_child() {
+                            days.remove(&c);
+                        }
+                        for (name, code, high, low) in r.next {
+                            let col = gtk::Box::new(gtk::Orientation::Vertical, 1);
+                            col.append(&label(&name, "wd-sub"));
+                            col.append(&label(&weather_symbol(code, true).to_string(), "wd-mid"));
+                            col.append(&label(&format!("{high:.0}\u{00B0} {low:.0}\u{00B0}"), "wd-sub"));
+                            days.append(&col);
+                        }
+                    }
+                    None => sub.set_text("The weather could not be loaded."),
+                }
+            });
+        })
+    };
+    // a click refreshes it
+    let click = gtk::GestureClick::new();
+    {
+        let (update, last) = (update.clone(), last.clone());
+        click.connect_released(move |_, _, _, _| {
+            last.set(None);
+            update();
+        });
+    }
+    root.add_controller(click);
+    update();
+    Content { root: root.upcast(), update, seconds: 30 }
+}
+
+struct Report {
+    place: String,
+    temp: f64,
+    code: i64,
+    day: bool,
+    high: f64,
+    low: f64,
+    next: Vec<(String, i64, f64, f64)>,
+}
+
+fn curl_json(url: &str) -> Option<serde_json::Value> {
+    let out = std::process::Command::new("curl").args(["-s", "--max-time", "15", "-A", "PearUI", url]).output().ok()?;
+    serde_json::from_slice(&out.stdout).ok()
+}
+
+fn fetch_weather(city: &str, fahrenheit: bool) -> Option<Report> {
+    let encoded: String = city.bytes().map(|b| if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.' { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let geo = curl_json(&format!("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name={encoded}"))?;
+    let first = geo.get("results")?.get(0)?;
+    let (name, lat, lon) = (first.get("name")?.as_str()?.to_string(), first.get("latitude")?.as_f64()?, first.get("longitude")?.as_f64()?);
+    let unit = if fahrenheit { "fahrenheit" } else { "celsius" };
+    let f = curl_json(&format!(
+        "https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=4&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit={unit}&latitude={lat:.4}&longitude={lon:.4}"
+    ))?;
+    let cur = f.get("current")?;
+    let daily = f.get("daily")?;
+    let times = daily.get("time")?.as_array()?;
+    let (codes, highs, lows) = (daily.get("weather_code")?.as_array()?, daily.get("temperature_2m_max")?.as_array()?, daily.get("temperature_2m_min")?.as_array()?);
+    let mut next = Vec::new();
+    for i in 1..times.len().min(4) {
+        let date = times[i].as_str().unwrap_or("");
+        let weekday = glib::DateTime::from_iso8601(&format!("{date}T12:00:00Z"), None).ok().map(|d| fmt(&d, "%a")).unwrap_or_default();
+        next.push((weekday, codes[i].as_i64().unwrap_or(3), highs[i].as_f64().unwrap_or(0.0), lows[i].as_f64().unwrap_or(0.0)));
+    }
+    Some(Report {
+        place: name,
+        temp: cur.get("temperature_2m")?.as_f64()?,
+        code: cur.get("weather_code")?.as_i64()?,
+        day: cur.get("is_day").and_then(|v| v.as_i64()).unwrap_or(1) == 1,
+        high: highs.first()?.as_f64()?,
+        low: lows.first()?.as_f64()?,
+        next,
+    })
+}
+
+fn weather_symbol(code: i64, day: bool) -> char {
+    match code {
+        0 => if day { '\u{2600}' } else { '\u{263E}' },
+        1 | 2 => '\u{26C5}',
+        3 => '\u{2601}',
+        45 | 48 => '\u{1F32B}',
+        51..=57 => '\u{1F326}',
+        61..=67 | 80..=82 => '\u{1F327}',
+        71..=77 | 85 | 86 => '\u{2744}',
+        95..=99 => '\u{26C8}',
+        _ => '\u{2601}',
+    }
+}
+
+fn weather_text(code: i64) -> &'static str {
+    match code {
+        0 => "Clear",
+        1 => "Mostly clear",
+        2 => "Partly cloudy",
+        3 => "Overcast",
+        45 | 48 => "Fog",
+        51..=57 => "Drizzle",
+        61..=67 => "Rain",
+        71..=77 => "Snow",
+        80..=82 => "Showers",
+        85 | 86 => "Snow showers",
+        95..=99 => "Thunderstorm",
+        _ => "Cloudy",
+    }
+}
+
 fn content_for(kind: &str, medium: bool) -> Content {
     match kind {
+        "Weather" => weather(medium),
+        "Year" => year(medium),
+        "Network" => network(medium),
+        "SpeedTest" => speed_test(medium),
         "Calendar" => calendar(medium),
         "Date" => date(medium),
         "Battery" => battery(medium),

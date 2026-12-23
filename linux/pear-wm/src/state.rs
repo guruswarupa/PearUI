@@ -55,6 +55,7 @@ pub struct PearWm {
     /// Last window list written for the Dock.
     pub published_windows: String,
     pub published_desktops: String,
+    pub fullscreen_flag: bool,
     /// Settings, Performance: the genie and the snap preview animate.
     pub window_animations: bool,
     /// When `~/.config/pear/shortcuts` was last read.
@@ -147,6 +148,7 @@ impl PearWm {
             dnd_offset: (0, 0).into(),
             published_windows: String::from("\u{0}"),
             published_desktops: String::from("\u{0}"),
+            fullscreen_flag: false,
             window_animations: true,
             shortcuts_seen: None,
             shortcuts_checked: std::time::Instant::now(),

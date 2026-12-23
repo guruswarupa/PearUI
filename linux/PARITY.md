@@ -34,7 +34,7 @@ is missing). **Todo** = not started. **N/A** = a Windows-only idea with no Linux
 | Control Center | Partial | Wi-Fi, Bluetooth, Dark Mode, sliders, media. Screen Mirroring is a placeholder. |
 | Notifications | Done | Banners and history. |
 | Clipboard history | Done | |
-| Dock: magnification, Downloads stack, Trash, auto-hide, window previews, drag to reorder / remove | Done | Bounce on launch is Todo. |
+| Dock: magnification, Downloads stack, Trash, auto-hide, window previews, drag to reorder / remove, bounce on launch | Done | |
 | All Apps (folders, search) | Done | Right-click menus (Move Earlier / Later) are Todo. |
 | Search | Done | |
 | Finder | Done | Icons and list views, preview pane, Quick Look (Space), Trash, Recents, Applications. |
@@ -49,7 +49,7 @@ is missing). **Todo** = not started. **N/A** = a Windows-only idea with no Linux
 | The Shelf | Done | Off by default (Settings, Desktop & Stage). Super+Shift+Y. |
 | Welcome tour, languages | Done | 16 languages. |
 | Accent colours | Done | Eight colours, Settings, Personalization. Some hand-drawn pictures keep their own blue. |
-| Widgets | Partial | Clock, Calendar, Date, Battery, Stats, Storage and Uptime, small or medium; drag to move, right-click to resize or remove. Todo: Weather, Year, Network and Speed Test widgets. |
+| Widgets | Done | Clock, Calendar, Date, Battery, Stats, Storage and Uptime, small or medium; drag to move, right-click to resize or remove. Weather (Open-Meteo, the city is set in Settings), Year, Network and Speed Test too. |
 | Quick Look outside Finder | Todo | |
 | Background Apps popup, pinned apps in the menu bar | Todo | |
 | Music in the menu bar | Todo | The now-playing popup exists. |
@@ -59,7 +59,7 @@ is missing). **Todo** = not started. **N/A** = a Windows-only idea with no Linux
 | Launcher shortcuts, Search files, Folders first | Done | Rebinding search and All Apps; your own shortcuts can be added and removed in Settings, Shortcuts. |
 | Icon packs | Done | Ten packs (WhiteSur, McMojave Circle, Tela, Tela Circle, Colloid, Qogir, Fluent, Vimix, Reversal, Papirus) in Settings, Dock and Personalization; Install runs the installer in Terminal. |
 | Window animations on / off | Done | Settings, Performance. |
-| Efficiency mode | Partial | Settings, PearUI, General: Auto / On / Off. While it is on the compositor naps longer when idle and the bar, Dock, notifications and widgets check things less often. Auto follows the power-saver profile or a battery at 20% or less. Todo: game and full-screen detection, lowering other programs' priority. |
+| Efficiency mode | Partial | Settings, PearUI, General: Auto / On / Off. While it is on the compositor naps longer when idle and the bar, Dock, notifications and widgets check things less often. Auto follows the power-saver profile or a battery at 20% or less. A window in full screen also counts as "on" in Auto. Todo: lowering other programs' priority. |
 | Startup items, in-app updater | Todo | Updates come from the package repos. |
 | Several displays | Todo | The "show on all displays" menu bar option is left out until then. |
 | Blur behind windows, rounded window corners, shadows | Todo | Compositor features; panels use a denser tint meanwhile. |

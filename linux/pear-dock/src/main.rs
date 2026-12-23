@@ -198,6 +198,8 @@ thread_local! {
 thread_local! {
     /// Whether to draw a dot under apps that are open (Settings > Dock).
     static RUNNING_DOTS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// Apps that were just started from the Dock and have no window yet: their icons bounce (by name, since when).
+    static BOUNCING: RefCell<std::collections::HashMap<String, std::time::Instant>> = RefCell::new(std::collections::HashMap::new());
 }
 
 struct Item {
@@ -471,6 +473,10 @@ fn build(app: &gtk::Application) {
                 }
                 if let Some(launch) = &it.launch {
                     launch();
+                    // Apps (not All Apps, the Trash ...) bounce until their window shows.
+                    if it.desktop.is_some() {
+                        BOUNCING.with(|b| b.borrow_mut().insert(it.name.clone(), std::time::Instant::now()));
+                    }
                 }
             }
         });
@@ -1054,7 +1060,19 @@ fn layout(
                     resize(px);
                     it.px = px;
                 }
-                let mut at = (it.x.round() as i32, it.top.round() as i32);
+                // A launching app hops up and down until its window is there (or a few seconds have passed).
+                let lift = BOUNCING.with(|b| {
+                    let mut map = b.borrow_mut();
+                    match map.get(&it.name).map(|t| t.elapsed().as_secs_f64()) {
+                        Some(t) if it.wins.is_empty() && t < 6.0 => 22.0 * (std::f64::consts::PI * t / 0.6).sin().abs() * (1.0 - t / 6.0),
+                        Some(_) => {
+                            map.remove(&it.name);
+                            0.0
+                        }
+                        None => 0.0,
+                    }
+                });
+                let mut at = (it.x.round() as i32, (it.top - lift).round() as i32);
                 if let Some((di, dx, dy)) = drag {
                     if di == idx {
                         at = ((it.x + dx).round() as i32, (it.top + dy).round() as i32);

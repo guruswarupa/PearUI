@@ -177,6 +177,40 @@ impl XdgShellHandler for PearWm {
         }
     }
 
+    // Full screen (video players, games): the window fills the free area with no title bar, and gives it back on request.
+    fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<wl_output::WlOutput>) {
+        let Some(window) = self.window_for(surface.wl_surface()) else { return };
+        let Some(output) = self.space.outputs().next().cloned() else { return };
+        let zone = layer_map_for_output(&output).non_exclusive_zone();
+        if window.restore_point().is_none() {
+            let here = self.space.element_location(&window).unwrap_or_default();
+            window.set_restore_point(Some((here, window.client_geometry().size)));
+        }
+        surface.with_pending_state(|s| {
+            s.states.set(xdg_toplevel::State::Fullscreen);
+            s.decoration_mode = Some(DecorationMode::ClientSide);
+            s.size = Some(zone.size);
+        });
+        surface.send_pending_configure();
+        self.space.map_element(window.clone(), zone.loc, true);
+        self.space.raise_element(&window, true);
+        self.needs_redraw = true;
+    }
+
+    fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        let Some(window) = self.window_for(surface.wl_surface()) else { return };
+        surface.with_pending_state(|s| {
+            s.states.unset(xdg_toplevel::State::Fullscreen);
+            s.decoration_mode = Some(DecorationMode::ServerSide);
+        });
+        if window.restore_point().is_some() {
+            self.toggle_maximize(&window);
+        } else {
+            surface.send_pending_configure();
+        }
+        self.needs_redraw = true;
+    }
+
     fn unmaximize_request(&mut self, surface: ToplevelSurface) {
         if let Some(window) = self.window_for(surface.wl_surface()) {
             if window.restore_point().is_some() {
