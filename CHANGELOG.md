@@ -2,6 +2,16 @@
 
 All notable changes to PearUI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.2] - 2026-12-23
+
+### Added
+- **Every release now has the Linux packages too.** One tag (`v1.7.2`) builds the Windows installer and the Linux packages (`.deb` for Debian and Ubuntu, `.rpm` for Fedora, `.pkg.tar.zst` for Arch) and puts them on the same release. The Linux packages are published as apt, dnf and pacman repositories as well, so they update with the rest of the system. See the README for the install commands.
+
+### Changed
+- **The Linux "Check for Updates"** recognises a release that carries Linux packages, whatever its tag, so Windows and Linux share one version number from here on.
+
+The Windows app itself is the same as 1.7.1.
+
 ## [1.7.1] - 2026-12-22
 
 ### Added
