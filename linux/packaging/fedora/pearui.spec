@@ -57,6 +57,8 @@ Requires:       rsms-inter-fonts
 Requires:       google-noto-sans-fonts
 Requires:       google-noto-sans-cjk-fonts
 Requires:       google-noto-color-emoji-fonts
+Requires:       google-noto-sans-devanagari-fonts
+Requires:       google-noto-sans-hebrew-fonts
 Requires:       papirus-icon-theme
 Requires:       adwaita-icon-theme
 Requires:       adwaita-cursor-theme
@@ -84,6 +86,7 @@ sh linux/packaging/stage.sh %{buildroot}
 %{_datadir}/plymouth/themes/pearui/
 %{_prefix}/lib/pearui/
 %{_datadir}/pearui/
+%{_datadir}/fonts/pearui/
 %{_datadir}/wayland-sessions/pearui.desktop
 %{_datadir}/doc/pearui/
 
