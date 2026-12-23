@@ -4,10 +4,9 @@
 
 # PearUI
 
-### The best of Mac, Linux and Windows.
-### On your Windows PC, and now as a desktop of its own on Linux.
+### A calm, Mac-style desktop for Windows and for Linux.
 
-The Mac's menu bar, Dock, instant search, All Apps, Control Center and Stage Manager. Linux's keyboard shortcuts, desktops and shell. On Windows it runs on top of the system you already have; on Linux it is the whole desktop. Free, open source, and fully reversible on Windows.
+One slim menu bar, a Dock, instant search, All Apps, Control Center, Stage Manager, Mission Control and widgets, with the keyboard shortcuts and tweakability of Linux. On **Windows** it runs on top of the system you already have; on **Linux** it is the whole desktop. Free, open source, no account and no telemetry.
 
 [![Latest release](https://img.shields.io/github/v/release/guruswarupa/PearUI?style=flat-square&color=4c8a3c)](https://github.com/guruswarupa/PearUI/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/guruswarupa/PearUI/total?style=flat-square&color=4c8a3c)](https://github.com/guruswarupa/PearUI/releases)
@@ -16,25 +15,18 @@ The Mac's menu bar, Dock, instant search, All Apps, Control Center and Stage Man
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4c8a3c?style=flat-square)
 ![Linux: Debian, Fedora, Arch](https://img.shields.io/badge/Linux-Debian%20%7C%20Fedora%20%7C%20Arch-4c8a3c?style=flat-square)
 
-[**⬇ Download for Windows**](https://github.com/guruswarupa/PearUI/releases/latest) &nbsp;·&nbsp; [**Install on Linux**](#linux) &nbsp;·&nbsp; [Features](#what-you-get-on-windows) &nbsp;·&nbsp; [FAQ](#faq) &nbsp;·&nbsp; [Contribute](CONTRIBUTING.md)
-
-<a href="https://apps.microsoft.com/detail/9p3cn5t69jnr?hl=en-US&gl=IN">
-  <img src="https://get.microsoft.com/images/en-us%20dark.svg"
-       width="200"
-       alt="Get it from Microsoft Store">
-</a>
-
-### Install via WinGet
-
-```powershell
-winget install PearUI
-```
+[**⬇ Download for Windows**](https://github.com/guruswarupa/PearUI/releases/latest) &nbsp;·&nbsp; [**Install on Linux**](#install-linux) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [FAQ](#faq) &nbsp;·&nbsp; [Contribute](CONTRIBUTING.md)
 
 <a href="https://trendshift.io/repositories/382261?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-382261" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/382261/daily?language=C%23" alt="guruswarupa%2FPearUI | Trendshift" width="250" height="55"/></a>
 
 <br>
 
-<img src="docs/screenshots/desktop-dark.png" alt="PearUI desktop: menu bar on top and the Dock at the bottom" width="860">
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/desktop-dark.png" alt="PearUI on Windows: menu bar on top and the Dock at the bottom" width="440"><br><sub><b>Windows</b></sub></td>
+    <td align="center"><img src="docs/screenshots/linux-desktop.png" alt="PearUI on Linux: menu bar, Dock and desktop widgets" width="440"><br><sub><b>Linux</b></sub></td>
+  </tr>
+</table>
 
 </div>
 
@@ -42,13 +34,13 @@ winget install PearUI
 
 ## Why PearUI?
 
-Desktops can feel cluttered. PearUI gives them a calmer, more focused look: one slim bar on top, a Dock at the bottom, one place to search, and one page for all your apps. It takes the look and feel of a Mac and the keyboard-driven, tweak-everything spirit of Linux. It is built for people who like both worlds.
+Desktops can feel cluttered. PearUI gives them a calmer, more focused look: one slim bar on top, a Dock at the bottom, one place to search, and one page for all your apps. It takes the look and feel of a Mac and the keyboard-driven, tweak-everything spirit of Linux, for people who like both worlds.
 
-- **Two editions, one design.** On Windows it sits on top of the system you have; on Linux it is the desktop itself. Same menu bar, Dock, search, Finder and settings.
+- **Two editions, one design.** Same menu bar, Dock, search, Finder, Terminal and settings on both. On Windows it sits on top of the system you have; on Linux it is the desktop itself.
 - **Windows: nothing is touched.** Your files, apps, drivers and games keep working. Turn any piece off in Settings, or uninstall and everything is put back.
 - **Linux: one package.** It installs everything it needs, and updates arrive with your system's updates.
-- **Native and light.** Real programs with real blur and rounded corners, not a theme or a web page.
-- **Free and open source.** No account, no ads, no telemetry.
+- **Native and light.** Real programs, not a theme or a web page.
+- **Free and open source.** MIT licensed. No account, no ads, no telemetry.
 
 > PearUI is an independent project. It is not affiliated with or endorsed by Apple. Mac and macOS are trademarks of Apple Inc.
 
@@ -63,15 +55,54 @@ Desktops can feel cluttered. PearUI gives them a calmer, more focused look: one 
 | Install | Installer, WinGet or Microsoft Store | `apt`, `dnf` or `pacman` from the project's package repositories |
 | Lives in | [`windows/`](windows/) | [`linux/`](linux/) |
 
-## Get started
+## Features
+
+<a id="features"></a>
+
+| | Windows | Linux |
+| --- | :---: | :---: |
+| Menu bar with per-app menus, status icons, clock | ✅ | ✅ |
+| Dock: magnification, window previews, Downloads stack, Trash, bounce, auto-hide | ✅ | ✅ |
+| Search with quick math, All Apps with folders | ✅ | ✅ |
+| Control Center, notifications, Focus | ✅ | ✅ |
+| Clipboard history | ✅ | ✅ |
+| Finder and Quick Look | ✅ | ✅ |
+| Terminal with tabs, history and `info` | ✅ | ✅ |
+| Activity Monitor (`Ctrl` + `Shift` + `Esc`) | ✅ | ✅ |
+| Stage Manager, hot corners | ✅ | ✅ |
+| Mission Control and virtual desktops | ✅ | ✅ |
+| Snap layouts and Snap Assist, resize and snap from the edges | Windows' own | ✅ |
+| Desktop widgets (clock, calendar, weather, battery, storage, network, speed test…) | ✅ | ✅ |
+| The Shelf | ✅ | ✅ |
+| Lock screen, login screen, boot animation | uses Windows' own | ✅ |
+| Accent colours, dark mode, frosted glass | ✅ | ✅ |
+| Dynamic wallpaper and slideshow | ✅ | ✅ |
+| Your own keyboard shortcuts | ✅ | ✅ |
+| Efficiency mode | ✅ | ✅ |
+| Icon packs | | ✅ |
+| 16 languages | ✅ | ✅ |
+| Several displays | ✅ | not yet |
+| Blur behind windows, rounded corners, shadows | ✅ | not yet |
+
+The Linux column is tracked line by line in [`linux/PARITY.md`](linux/PARITY.md).
 
 ### Windows
+
+<a href="https://apps.microsoft.com/detail/9p3cn5t69jnr?hl=en-US&gl=IN"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft Store"></a>
+
+```powershell
+winget install PearUI
+```
+
+Or download it yourself:
 
 1. Download **`PearUI-Setup`** from the [latest release](https://github.com/guruswarupa/PearUI/releases/latest) and run it. No .NET and no administrator rights needed.
 2. Pick what you'd like set up: start at sign-in, the Mac-style Terminal, Linux commands. The defaults are a good place to start.
 3. PearUI opens a short tour. Press **`Alt` + `Space`** to search, or tap the **Windows key** to see all your apps.
 
 To remove it, uninstall from *Settings → Apps*. The taskbar, Terminal settings, PATH and start-up entries are restored.
+
+<a id="install-linux"></a>
 
 ### Linux
 
@@ -105,7 +136,7 @@ Then choose **PearUI** at the login screen (or run `pearui-session` from a text 
 
 ---
 
-## What you get on Windows
+## Windows in detail
 
 ### Menu bar and Dock
 
@@ -263,27 +294,32 @@ Shortcuts work in every app and stay quiet in full-screen games and videos. `Win
 
 ---
 
-## What you get on Linux
+## Linux in detail
 
 <a id="linux"></a>
 
 The Linux edition has the same design, built again from the ground up as a real desktop.
 
+<img src="docs/screenshots/linux-desktop.png" alt="PearUI on Linux with desktop widgets" width="860">
+
 **The desktop**
-- **Compositor:** `pear-wm`, a Wayland compositor with title bars and traffic lights, rounded windows, window thumbnails, numbered desktops, tiling and the **genie** effect when a window goes into the Dock.
-- **Menu bar:** the pear menu, the active app with its menus, now playing, battery, Wi‑Fi, volume, clipboard, notifications, Control Center and the clock. It can hide until you push the pointer to the top.
-- **Dock:** magnifying icons, window previews and close buttons, a dot for every open window, a **Downloads stack**, drag a file onto the Trash or an app, drag an icon off to remove it, auto-hide, and a click on an icon minimizes or restores its window.
-- **Stage Manager:** push the pointer to the left edge and your other apps slide in as tilted cards. **Hot corners** run an action of your choice.
-- **Notifications** with banners, a history in the bell and **Focus**; **Control Center** with Wi‑Fi, Bluetooth, volume, brightness, dark mode and media.
-- **Keyboard:** the Windows-style shortcuts (`Super` taps open All Apps, `Super` + `1…0` goes to a desktop, `Super` + `Shift` + `1…0` moves a window, `Alt` + `1…0` jumps to a window, `Alt` + `Tab`, `Super` + arrows to tile), and your own in `~/.config/pear/shortcuts`.
+- **Compositor:** `pear-wm`, a Wayland compositor with title bars and traffic lights, rounded windows, window thumbnails, the **genie** effect, and resize or snap from any edge, with a glass preview and a snap layouts flyout (`Super` + `Z`).
+- **Menu bar:** the pear menu, the active app with its own menus (drag the empty part to move the window), now playing, battery, Wi‑Fi, Bluetooth, volume, clipboard, notifications, Control Center and the clock. Every item can be hidden, and the bar can hide until you push the pointer to the top.
+- **Dock:** magnifying icons that bounce on launch, window previews, a **Downloads stack**, Trash, drag-and-drop, auto-hide, and your choice of **ten icon packs** (WhiteSur, McMojave Circle, Tela, Colloid, Papirus and more).
+- **Mission Control and virtual desktops:** `Super` + `Tab`, `Ctrl` + `Up`, `F3` or a hot corner; `Ctrl` + `Win` + arrows to move between desktops.
+- **Stage Manager and hot corners**, **the Shelf** (`Super` + `Shift` + `Y`), **notifications** with Focus, **Control Center**.
+- **Lock screen, login screen and boot animation:** a white pear with a progress bar, then a lock screen with your wallpaper (`Super` + `L`). `sudo pearui-boot-setup` turns it on.
+- **Widgets:** clock, calendar, date, battery, system stats, storage, uptime, weather, year progress, network and a speed test, in one standard small and medium size. Drag to move, right-click to resize or remove.
+- **Keyboard:** Windows-style shortcuts (`Super` taps open All Apps, `Super` + `1…0` goes to a desktop, `Alt` + `Tab`, `Super` + arrows to tile) and your own, edited in Settings or in `~/.config/pear/shortcuts`.
+- **Efficiency mode** that follows the power-saver profile, a low battery or a full-screen window.
 
 **The apps**
-- **Finder:** sidebar with Recents, Applications and Trash, icon and list views, thumbnails, a preview pane, Quick Look, copy and move, drag and drop, compress and extract.
-- **All Apps** with folders, **Search** with quick math, **Terminal** with tabs, history and `info`, **Clipboard history**.
-- **System Settings:** Wi‑Fi, Bluetooth, sound, display, accounts, a **wallpaper gallery** (macOS, Windows and Linux pictures), icon themes, per-app icons and more. **About This PC**, **Force Quit** and a **Welcome tour**.
-- **16 languages**, from the same translation tables as the Windows edition, and light and dark themes with frosted glass.
+- **Finder:** sidebar with Recents, Applications and Trash, icon and list views, thumbnails, preview pane, Quick Look, copy and move, compress and extract.
+- **All Apps**, **Search** with quick math, **Terminal** with tabs, history and `info`, **Clipboard history**, **Activity Monitor** (`Ctrl` + `Shift` + `Esc`), **Force Quit**.
+- **System Settings:** Wi‑Fi, Bluetooth, sound, display, accounts, a **wallpaper gallery** with dynamic day and night pictures and a slideshow, eight accent colours, icon packs, shortcuts, language and more. **About This PC** and a **Welcome tour**.
+- **16 languages**, light and dark themes, and frosted glass you can turn off.
 
-**Where it stands.** The compositor runs on top of `cage` for now, which is what talks to the screen; a display backend of its own is next. Not built yet on Linux: a lock screen, Mission Control, widgets and the Shelf, and accent colours. See [`linux/PARITY.md`](linux/PARITY.md) for the full comparison with the Windows edition.
+**Where it stands.** The compositor runs on top of `cage` for now, which is what talks to the screen; a display backend of its own is next. Not built yet: several displays, blur behind windows, rounded corners and shadows from the compositor, and pinned apps in the menu bar. See [`linux/PARITY.md`](linux/PARITY.md) for the full list.
 
 ---
 
