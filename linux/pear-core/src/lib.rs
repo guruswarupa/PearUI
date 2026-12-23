@@ -138,6 +138,8 @@ pub struct Config {
     /// The city the Weather widget shows (only the name is sent, to Open-Meteo), and its units: "Auto", "Metric" or "Imperial".
     pub weather_city: String,
     pub weather_units: String,
+    /// Which side of the title bar the close, minimize and zoom buttons are on: "Left" or "Right".
+    pub window_buttons: String,
     /// Menu bar items that can be hidden or shown (Settings, Menu Bar).
     pub bar_show_wifi: bool,
     pub bar_show_bluetooth: bool,
@@ -236,6 +238,7 @@ impl Default for Config {
             frosted_glass: true,
             weather_city: String::new(),
             weather_units: "Auto".into(),
+            window_buttons: "Left".into(),
             bar_show_wifi: true,
             bar_show_bluetooth: true,
             bar_show_sound: true,
@@ -340,6 +343,7 @@ impl Config {
                 "dock_autohide" => c.dock_autohide = flag(value, c.dock_autohide),
                 "stage_manager" => c.stage_manager = flag(value, c.stage_manager),
                 "frosted_glass" => c.frosted_glass = flag(value, c.frosted_glass),
+                "window_buttons" if matches!(value, "Left" | "Right") => c.window_buttons = value.to_string(),
                 "weather_city" => c.weather_city = value.trim().to_string(),
                 "weather_units" if matches!(value, "Auto" | "Metric" | "Imperial") => c.weather_units = value.to_string(),
                 "bar_show_wifi" => c.bar_show_wifi = flag(value, c.bar_show_wifi),
@@ -405,9 +409,9 @@ impl Config {
         t.push_str(&format!("terminal_opacity = {}\nterminal_shell = {}\n\n", self.terminal_opacity, self.terminal_shell));
         t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nfrosted_glass = {}\nefficiency_mode = {}\nshelf_enabled = {}\nwidgets_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, b(self.frosted_glass), self.efficiency_mode, b(self.shelf_enabled), b(self.widgets_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
         t.push_str(&format!(
-            "bar_show_wifi = {}\nbar_show_bluetooth = {}\nbar_show_sound = {}\nbar_show_disks = {}\nbar_show_input = {}\nbar_show_privacy = {}\nsearch_files = {}\nfolders_first = {}\nwindow_animations = {}\nwallpaper_mode = {}\nslideshow_minutes = {}\nweather_city = {}\nweather_units = {}\n",
+            "bar_show_wifi = {}\nbar_show_bluetooth = {}\nbar_show_sound = {}\nbar_show_disks = {}\nbar_show_input = {}\nbar_show_privacy = {}\nsearch_files = {}\nfolders_first = {}\nwindow_animations = {}\nwallpaper_mode = {}\nslideshow_minutes = {}\nweather_city = {}\nweather_units = {}\nwindow_buttons = {}\n",
             b(self.bar_show_wifi), b(self.bar_show_bluetooth), b(self.bar_show_sound), b(self.bar_show_disks), b(self.bar_show_input), b(self.bar_show_privacy),
-            b(self.search_files), b(self.folders_first), b(self.window_animations), self.wallpaper_mode, self.slideshow_minutes, self.weather_city, self.weather_units
+            b(self.search_files), b(self.folders_first), b(self.window_animations), self.wallpaper_mode, self.slideshow_minutes, self.weather_city, self.weather_units, self.window_buttons
         ));
         for (key, value) in [("wallpaper_day", &self.wallpaper_day), ("wallpaper_night", &self.wallpaper_night), ("slideshow_folder", &self.slideshow_folder)] {
             if let Some(p) = value {

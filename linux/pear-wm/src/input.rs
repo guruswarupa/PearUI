@@ -568,7 +568,7 @@ impl PearWm {
 
     /// A left click on a window's title bar: a traffic light, a double-click to zoom, or a drag to move.
     fn title_bar_click(&mut self, window: WindowElement, at: Point<i32, Logical>, local: Point<f64, Logical>, serial: Serial) {
-        match deco::light_at(local.x, local.y) {
+        match deco::light_at(local.x, local.y, window.client_geometry().size.w as f64) {
             Some(Light::Close) => window.close(),
             Some(Light::Minimize) => self.minimize(&window),
             Some(Light::Zoom) => self.toggle_maximize(&window),
@@ -689,12 +689,12 @@ impl PearWm {
                 // Show the glyphs on the traffic lights while the pointer is over them.
                 let hovered = self.space.element_under(pos).and_then(|(w, l)| {
                     let local = w.bar_local(pos - l.to_f64());
-                    (w.is_ssd() && deco::over_lights(local.x, local.y)).then(|| w.clone())
+                    (w.is_ssd() && deco::over_lights(local.x, local.y, w.client_geometry().size.w as f64)).then(|| w.clone())
                 });
                 // Resting on the green button for a moment brings up the snap layouts.
                 let over_zoom = self.space.element_under(pos).and_then(|(w, l)| {
                     let local = w.bar_local(pos - l.to_f64());
-                    (w.is_ssd() && deco::light_at(local.x, local.y) == Some(deco::Light::Zoom)).then(|| w.clone())
+                    (w.is_ssd() && deco::light_at(local.x, local.y, w.client_geometry().size.w as f64) == Some(deco::Light::Zoom)).then(|| w.clone())
                 });
                 match over_zoom {
                     Some(w) => {
