@@ -53,9 +53,15 @@ is missing). **Todo** = not started. **N/A** = a Windows-only idea with no Linux
 | Quick Look outside Finder | Todo | |
 | Background Apps popup, pinned apps in the menu bar | Todo | |
 | Music in the menu bar | Todo | The now-playing popup exists. |
-| Efficiency / Energy Saver, game and full-screen detection | Todo | Only a Battery saver switch. |
+| Menu bar items: Wi-Fi, Bluetooth, Sound, removable disks, input source, privacy dots | Done | Each can be hidden or shown (Settings, Menu Bar). |
+| Frosted glass on / off | Done | Off: panels are a plain, nearly solid colour. |
+| Wallpaper: Dynamic (day and night pictures) and Slideshow | Done | Settings, Personalization, Automatic. |
+| Launcher shortcuts, Search files, Folders first | Done | Rebinding search and All Apps; your own shortcuts can be added and removed in Settings, Shortcuts. |
+| Icon packs | Done | Ten packs (WhiteSur, McMojave Circle, Tela, Tela Circle, Colloid, Qogir, Fluent, Vimix, Reversal, Papirus) in Settings, Dock and Personalization; Install runs the installer in Terminal. |
+| Window animations on / off | Done | Settings, Performance. |
+| Efficiency mode | Partial | Settings, PearUI, General: Auto / On / Off. While it is on the compositor naps longer when idle and the bar, Dock, notifications and widgets check things less often. Auto follows the power-saver profile or a battery at 20% or less. Todo: game and full-screen detection, lowering other programs' priority. |
 | Startup items, in-app updater | Todo | Updates come from the package repos. |
-| Several displays | Todo | |
+| Several displays | Todo | The "show on all displays" menu bar option is left out until then. |
 | Blur behind windows, rounded window corners, shadows | Todo | Compositor features; panels use a denser tint meanwhile. |
 | Real display backend (DRM) | Todo | Runs inside `cage` until then. |
 

@@ -55,6 +55,11 @@ pub struct PearWm {
     /// Last window list written for the Dock.
     pub published_windows: String,
     pub published_desktops: String,
+    /// Settings, Performance: the genie and the snap preview animate.
+    pub window_animations: bool,
+    /// When `~/.config/pear/shortcuts` was last read.
+    pub shortcuts_seen: Option<std::time::SystemTime>,
+    pub shortcuts_checked: std::time::Instant,
     /// The app window that was focused last (a panel taking keyboard focus does not change it).
     pub active_toplevel: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
 
@@ -142,6 +147,9 @@ impl PearWm {
             dnd_offset: (0, 0).into(),
             published_windows: String::from("\u{0}"),
             published_desktops: String::from("\u{0}"),
+            window_animations: true,
+            shortcuts_seen: None,
+            shortcuts_checked: std::time::Instant::now(),
             active_toplevel: None,
             space: Space::default(),
             minimized: Vec::new(),

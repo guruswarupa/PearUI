@@ -339,6 +339,9 @@ fn build(app: &gtk::Application) {
                         return;
                     }
                     let q = query.clone();
+                    if !pear_core::Config::load().search_files {
+                        return;
+                    }
                     let files = gio::spawn_blocking(move || find_files_plain(&q)).await.unwrap_or_default();
                     if generation.get() != this || files.is_empty() {
                         return;

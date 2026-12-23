@@ -782,11 +782,6 @@ fn personalization_page(window: &gtk::ApplicationWindow) -> gtk::Widget {
             let _ = c.save();
         });
     }
-    let whitesur_installed = themes.iter().any(|t| t.starts_with("WhiteSur"));
-    let get_whitesur = button(if whitesur_installed { "Update" } else { "Install" }, || {
-        open_terminal_with("rm -rf /tmp/WhiteSur-icons && git clone --depth 1 https://github.com/vinceliuice/WhiteSur-icon-theme /tmp/WhiteSur-icons && /tmp/WhiteSur-icons/install.sh -d \"$HOME/.local/share/icons\" && echo && echo 'Done. Choose WhiteSur in System Settings > Personalization > Icon theme.'");
-    });
-
     // One app's own icon: pick the app, then a picture, a macOSicons icon, or back to the original.
     let apps = pear_ui::user_apps();
     let names: Vec<String> = apps.iter().map(|a| a.name().to_string()).collect();
@@ -898,16 +893,19 @@ fn personalization_page(window: &gtk::ApplicationWindow) -> gtk::Widget {
         title("Personalization").upcast(),
         section("Background").upcast(),
         crate::wallpapers::embedded(window),
+        section("Automatic").upcast(),
+        pear_settings::automatic_wallpaper_section(window).upcast(),
         section("Appearance").upcast(),
         group(&[row("display-brightness-symbolic", "Choose your mode", "Light, dark, or follow the system", Some(&drop.upcast()))]).upcast(),
         section("Accent colour").upcast(),
-        group(&[row("applications-graphics-symbolic", "Accent colour", "Colours selections, switches and highlights in every PearUI app", Some(&accent_swatches().upcast()))]).upcast(),
+        group(&[row("applications-graphics-symbolic", "Accent colour", "Colours selections, switches and highlights in every PearUI app", Some(&pear_ui::accent_swatches().upcast()))]).upcast(),
         section("Icon theme").upcast(),
         group(&[
             row("applications-graphics-symbolic", "Icon theme", &format!("{} installed. Changes the Dock, All Apps, search and Settings.", themes.len()), Some(&icon_drop.upcast())),
-            row("folder-download-symbolic", "WhiteSur icons", "The macOS-style icon theme (downloads from GitHub, about 100 MB)", Some(&get_whitesur.upcast())),
         ])
         .upcast(),
+        section("Icon packs").upcast(),
+        icon_pack_group(&themes),
         section("App icons").upcast(),
         group(&[app_row, buttons]).upcast(),
         overrides.upcast(),
@@ -1432,53 +1430,32 @@ mod tests {
     }
 }
 
-/// The accent colours as round swatches; the chosen one has a ring.
-fn accent_swatches() -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let current = Rc::new(RefCell::new(pear_core::Config::load().accent));
-    let areas: Rc<RefCell<Vec<gtk::DrawingArea>>> = Rc::default();
-    for (name, hex) in pear_core::ACCENTS {
-        let area = gtk::DrawingArea::new();
-        area.set_content_width(26);
-        area.set_content_height(26);
-        let rgba = gtk::gdk::RGBA::parse(hex).unwrap_or(gtk::gdk::RGBA::BLUE);
-        {
-            let current = Rc::clone(&current);
-            area.set_draw_func(move |_, cr, w, h| {
-                let (w, h) = (w as f64, h as f64);
-                cr.set_source_rgba(rgba.red() as f64, rgba.green() as f64, rgba.blue() as f64, 1.0);
-                cr.arc(w / 2.0, h / 2.0, w / 2.0 - 4.0, 0.0, std::f64::consts::TAU);
-                let _ = cr.fill();
-                if current.borrow().eq_ignore_ascii_case(name) {
-                    let (tr, tg, tb) = pear_ui::text_rgb();
-                    cr.set_source_rgba(tr, tg, tb, 0.9);
-                    cr.set_line_width(2.0);
-                    cr.arc(w / 2.0, h / 2.0, w / 2.0 - 1.5, 0.0, std::f64::consts::TAU);
-                    let _ = cr.stroke();
+
+/// One row per icon pack that can be installed, or used when it already is.
+fn icon_pack_group(installed: &[String]) -> gtk::Widget {
+    let current = pear_core::Config::load().icon_theme;
+    let rows: Vec<gtk::Box> = pear_core::ICON_PACKS
+        .iter()
+        .map(|pack| {
+            let theme = pear_core::icon_pack_theme(pack, installed);
+            let label = match (&theme, theme.as_deref() == Some(current.as_str())) {
+                (Some(_), true) => "In use",
+                (Some(_), false) => "Use",
+                (None, _) => "Install",
+            };
+            let (command, t) = (pack.command, theme.clone());
+            let b = button(label, move || match &t {
+                Some(name) => {
+                    let mut c = pear_core::Config::load();
+                    c.icon_theme = name.clone();
+                    let _ = c.save();
                 }
+                None => open_terminal_with(command),
             });
-        }
-        pear_ui::register_drawing(&area);
-        let button = gtk::Button::new();
-        button.set_child(Some(&area));
-        button.add_css_class("flat");
-        button.set_tooltip_text(Some(name));
-        button.set_focusable(false);
-        {
-            let (current, areas) = (Rc::clone(&current), Rc::clone(&areas));
-            button.connect_clicked(move |_| {
-                *current.borrow_mut() = name.to_string();
-                let mut c = pear_core::Config::load();
-                c.accent = name.to_string();
-                let _ = c.save();
-                pear_ui::set_accent(name);
-                for a in areas.borrow().iter() {
-                    a.queue_draw();
-                }
-            });
-        }
-        areas.borrow_mut().push(area);
-        row.append(&button);
-    }
-    row
+            b.set_sensitive(theme.is_none() || theme.as_deref() != Some(current.as_str()));
+            let about = if theme.is_some() { format!("{} (installed)", pack.about) } else { pack.about.to_string() };
+            row("folder-download-symbolic", pack.name, &about, Some(&b.upcast()))
+        })
+        .collect();
+    group(&rows).upcast()
 }

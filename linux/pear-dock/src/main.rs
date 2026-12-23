@@ -920,7 +920,11 @@ fn build(app: &gtk::Application) {
     edge.present();
     edge.set_visible(false);
     // Shown only while auto-hide is on.
+    let slow = std::cell::Cell::new(0u32);
     glib::timeout_add_local(Duration::from_millis(250), move || {
+        if pear_core::efficiency::skip(&slow) {
+            return glib::ControlFlow::Continue;
+        }
         let on = AUTOHIDE.with(|a| a.get());
         if edge.is_visible() != on {
             edge.set_visible(on);

@@ -133,6 +133,29 @@ pub struct Config {
     pub stage_manager: bool,
     /// The accent colour's name (one of `ACCENTS`).
     pub accent: String,
+    /// Panels show the blurred wallpaper (frosted glass); off makes them a plain, nearly solid colour.
+    pub frosted_glass: bool,
+    /// Menu bar items that can be hidden or shown (Settings, Menu Bar).
+    pub bar_show_wifi: bool,
+    pub bar_show_bluetooth: bool,
+    pub bar_show_sound: bool,
+    pub bar_show_disks: bool,
+    pub bar_show_input: bool,
+    pub bar_show_privacy: bool,
+    /// Search also looks for files and folders.
+    pub search_files: bool,
+    /// All Apps lists its folders before the apps.
+    pub folders_first: bool,
+    /// Animations of the desktop itself (the genie, the snap preview).
+    pub window_animations: bool,
+    /// "Fixed" (the chosen wallpaper), "Dynamic" (a day picture and a night picture) or "Slideshow" (a folder, one after another).
+    pub wallpaper_mode: String,
+    pub wallpaper_day: Option<PathBuf>,
+    pub wallpaper_night: Option<PathBuf>,
+    pub slideshow_folder: Option<PathBuf>,
+    pub slideshow_minutes: f64,
+    /// "Auto" (while the battery is low or the power-saver profile is on), "On" or "Off": while it is on PearUI checks things less often.
+    pub efficiency_mode: String,
     /// The Shelf: a place to hold files while you gather them (a panel at the right edge).
     pub shelf_enabled: bool,
     /// Widgets on the desktop (the list is in the `widgets` file next to the config).
@@ -207,6 +230,22 @@ impl Default for Config {
             dock_autohide: false,
             stage_manager: false,
             accent: "Blue".into(),
+            frosted_glass: true,
+            bar_show_wifi: true,
+            bar_show_bluetooth: true,
+            bar_show_sound: true,
+            bar_show_disks: true,
+            bar_show_input: false,
+            bar_show_privacy: true,
+            search_files: true,
+            folders_first: false,
+            window_animations: true,
+            wallpaper_mode: "Fixed".into(),
+            wallpaper_day: None,
+            wallpaper_night: None,
+            slideshow_folder: None,
+            slideshow_minutes: 30.0,
+            efficiency_mode: "Auto".into(),
             shelf_enabled: false,
             widgets_enabled: false,
             shelf_edge_tab: true,
@@ -295,6 +334,22 @@ impl Config {
                 "dock_running_dots" => c.dock_running_dots = flag(value, c.dock_running_dots),
                 "dock_autohide" => c.dock_autohide = flag(value, c.dock_autohide),
                 "stage_manager" => c.stage_manager = flag(value, c.stage_manager),
+                "frosted_glass" => c.frosted_glass = flag(value, c.frosted_glass),
+                "bar_show_wifi" => c.bar_show_wifi = flag(value, c.bar_show_wifi),
+                "bar_show_bluetooth" => c.bar_show_bluetooth = flag(value, c.bar_show_bluetooth),
+                "bar_show_sound" => c.bar_show_sound = flag(value, c.bar_show_sound),
+                "bar_show_disks" => c.bar_show_disks = flag(value, c.bar_show_disks),
+                "bar_show_input" => c.bar_show_input = flag(value, c.bar_show_input),
+                "bar_show_privacy" => c.bar_show_privacy = flag(value, c.bar_show_privacy),
+                "search_files" => c.search_files = flag(value, c.search_files),
+                "folders_first" => c.folders_first = flag(value, c.folders_first),
+                "window_animations" => c.window_animations = flag(value, c.window_animations),
+                "wallpaper_mode" if matches!(value, "Fixed" | "Dynamic" | "Slideshow") => c.wallpaper_mode = value.to_string(),
+                "wallpaper_day" if !value.is_empty() => c.wallpaper_day = Some(expand_home(value)),
+                "wallpaper_night" if !value.is_empty() => c.wallpaper_night = Some(expand_home(value)),
+                "slideshow_folder" if !value.is_empty() => c.slideshow_folder = Some(expand_home(value)),
+                "slideshow_minutes" => c.slideshow_minutes = value.parse().map(|v: f64| v.clamp(1.0, 1440.0)).unwrap_or(c.slideshow_minutes),
+                "efficiency_mode" if matches!(value, "Auto" | "On" | "Off") => c.efficiency_mode = value.to_string(),
                 "accent" if ACCENTS.iter().any(|(n, _)| n.eq_ignore_ascii_case(value)) => c.accent = ACCENTS.iter().find(|(n, _)| n.eq_ignore_ascii_case(value)).map(|(n, _)| n.to_string()).unwrap_or_default(),
                 "shelf_enabled" => c.shelf_enabled = flag(value, c.shelf_enabled),
                 "widgets_enabled" => c.widgets_enabled = flag(value, c.widgets_enabled),
@@ -341,7 +396,17 @@ impl Config {
         t.push_str(&format!("battery_percent = {}\nshow_brightness = {}\nshow_notifications = {}\nshow_clipboard = {}\nbar_autohide = {}\n\n", b(self.battery_percent), b(self.show_brightness), b(self.show_notifications), b(self.show_clipboard), b(self.bar_autohide)));
         t.push_str(&format!("clipboard_history = {}\nclipboard_images = {}\n\n", b(self.clipboard_history), b(self.clipboard_images)));
         t.push_str(&format!("terminal_opacity = {}\nterminal_shell = {}\n\n", self.terminal_opacity, self.terminal_shell));
-        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nshelf_enabled = {}\nwidgets_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, b(self.shelf_enabled), b(self.widgets_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
+        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nfrosted_glass = {}\nefficiency_mode = {}\nshelf_enabled = {}\nwidgets_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, b(self.frosted_glass), self.efficiency_mode, b(self.shelf_enabled), b(self.widgets_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
+        t.push_str(&format!(
+            "bar_show_wifi = {}\nbar_show_bluetooth = {}\nbar_show_sound = {}\nbar_show_disks = {}\nbar_show_input = {}\nbar_show_privacy = {}\nsearch_files = {}\nfolders_first = {}\nwindow_animations = {}\nwallpaper_mode = {}\nslideshow_minutes = {}\n",
+            b(self.bar_show_wifi), b(self.bar_show_bluetooth), b(self.bar_show_sound), b(self.bar_show_disks), b(self.bar_show_input), b(self.bar_show_privacy),
+            b(self.search_files), b(self.folders_first), b(self.window_animations), self.wallpaper_mode, self.slideshow_minutes
+        ));
+        for (key, value) in [("wallpaper_day", &self.wallpaper_day), ("wallpaper_night", &self.wallpaper_night), ("slideshow_folder", &self.slideshow_folder)] {
+            if let Some(p) = value {
+                t.push_str(&format!("{key} = {}\n", p.display()));
+            }
+        }
         t
     }
 
@@ -481,9 +546,66 @@ pub fn icon_themes() -> Vec<String> {
     names
 }
 
+/// An icon pack that can be installed from the internet: macOS-like and other sets (all of them put a folder in
+/// `~/.local/share/icons`, which then shows up in the icon theme lists).
+pub struct IconPack {
+    pub name: &'static str,
+    pub about: &'static str,
+    /// What the installed theme folders start with.
+    pub prefix: &'static str,
+    /// The shell command that installs it (run in Terminal, so progress and errors can be seen).
+    pub command: &'static str,
+}
+
+macro_rules! from_git {
+    ($repo:literal) => {
+        concat!("rm -rf /tmp/pearui-icons && git clone --depth 1 https://github.com/", $repo, " /tmp/pearui-icons && /tmp/pearui-icons/install.sh -d \"$HOME/.local/share/icons\" && rm -rf /tmp/pearui-icons && echo && echo 'Done. Choose it in Settings, Dock, Icon pack.'")
+    };
+}
+
+pub const ICON_PACKS: [IconPack; 10] = [
+    IconPack { name: "WhiteSur", about: "The macOS Big Sur look (about 100 MB)", prefix: "WhiteSur", command: from_git!("vinceliuice/WhiteSur-icon-theme") },
+    IconPack { name: "McMojave Circle", about: "Round macOS Mojave style icons", prefix: "McMojave-circle", command: from_git!("vinceliuice/McMojave-circle") },
+    IconPack { name: "Tela", about: "Flat, colourful icons", prefix: "Tela", command: from_git!("vinceliuice/Tela-icon-theme") },
+    IconPack { name: "Tela Circle", about: "Tela as round icons", prefix: "Tela-circle", command: from_git!("vinceliuice/Tela-circle-icon-theme") },
+    IconPack { name: "Colloid", about: "Soft, rounded icons in the style of macOS", prefix: "Colloid", command: from_git!("vinceliuice/Colloid-icon-theme") },
+    IconPack { name: "Qogir", about: "Clean, modern icons", prefix: "Qogir", command: from_git!("vinceliuice/Qogir-icon-theme") },
+    IconPack { name: "Fluent", about: "Windows 11 Fluent style icons", prefix: "Fluent", command: from_git!("vinceliuice/Fluent-icon-theme") },
+    IconPack { name: "Vimix", about: "Flat, material-like icons", prefix: "Vimix", command: from_git!("vinceliuice/Vimix-icon-theme") },
+    IconPack { name: "Reversal", about: "Colourful rounded icons", prefix: "Reversal", command: from_git!("yeyushengfan258/Reversal-icon-theme") },
+    IconPack { name: "Papirus", about: "A large, popular, colourful set", prefix: "Papirus", command: "wget -qO- https://git.io/papirus-icon-theme-install | env DESTDIR=\"$HOME/.local/share/icons\" sh && echo && echo 'Done. Choose it in Settings, Dock, Icon pack.'" },
+];
+
+/// The installed theme that belongs to this pack (the plain one before its -dark, -light variants), if any.
+pub fn icon_pack_theme(pack: &IconPack, installed: &[String]) -> Option<String> {
+    let p = pack.prefix.to_lowercase();
+    let mut matching: Vec<&String> = installed.iter().filter(|t| t.to_lowercase() == p || t.to_lowercase().starts_with(&format!("{p}-")) || t.to_lowercase().starts_with(&p)).collect();
+    matching.sort_by_key(|t| (t.to_lowercase() != p, t.len()));
+    matching.first().map(|t| t.to_string())
+}
+
+/// Starts Terminal and runs `command` in it.
+pub fn run_in_terminal(command: &str) {
+    if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+        let dir = std::path::Path::new(&dir).join("pear");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("terminal-run"), command);
+    }
+    spawn_sibling("pear-terminal");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_theme_of_a_pack() {
+        let installed = vec!["Adwaita".to_string(), "WhiteSur-dark".to_string(), "WhiteSur".to_string(), "Tela-circle-dark".to_string()];
+        assert_eq!(icon_pack_theme(&ICON_PACKS[0], &installed).as_deref(), Some("WhiteSur"));
+        assert_eq!(icon_pack_theme(&ICON_PACKS[3], &installed).as_deref(), Some("Tela-circle-dark"));
+        assert_eq!(icon_pack_theme(&ICON_PACKS[7], &installed), None);
+    }
+
 
     #[test]
     fn parses_keys_and_ignores_comments() {
@@ -642,5 +764,55 @@ pub mod widgets {
             assert_eq!(parse(&to_text(&items)), items);
             assert!(parse("Nonsense\tSmall\t0\t0\tx\nbad line").is_empty());
         }
+    }
+}
+
+/// Efficiency mode: while it is on, PearUI's programs check things less often (the Windows build's idea, on its own terms).
+pub mod efficiency {
+    use std::{cell::Cell, time::{Duration, Instant}};
+
+    thread_local! {
+        static CACHE: Cell<Option<(Instant, bool)>> = const { Cell::new(None) };
+    }
+
+    /// Is the battery low and not charging, or is power-saver on? (What "Auto" follows.)
+    fn saver_on() -> bool {
+        let profile = std::process::Command::new("powerprofilesctl").arg("get").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+        if profile.as_deref() == Some("power-saver") {
+            return true;
+        }
+        let Ok(dir) = std::fs::read_dir("/sys/class/power_supply") else { return false };
+        for e in dir.flatten() {
+            let read = |f: &str| std::fs::read_to_string(e.path().join(f)).unwrap_or_default().trim().to_string();
+            if read("type") == "Battery" && read("status") == "Discharging" && read("capacity").parse::<u32>().is_ok_and(|c| c <= 20) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The mode's answer, looked at most every five seconds.
+    pub fn active() -> bool {
+        if let Some((at, v)) = CACHE.with(Cell::get) {
+            if at.elapsed() < Duration::from_secs(5) {
+                return v;
+            }
+        }
+        let v = match crate::Config::load().efficiency_mode.as_str() {
+            "On" => true,
+            "Off" => false,
+            _ => saver_on(),
+        };
+        CACHE.with(|c| c.set(Some((Instant::now(), v))));
+        v
+    }
+
+    /// For a timer that fires often: true on the calls to skip while efficient (three in every four).
+    pub fn skip(counter: &Cell<u32>) -> bool {
+        if !active() {
+            return false;
+        }
+        counter.set(counter.get().wrapping_add(1));
+        counter.get() % 4 != 0
     }
 }

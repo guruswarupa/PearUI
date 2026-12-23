@@ -368,6 +368,7 @@ pub fn apply_icon_theme(name: &str) {
 
 thread_local! {
     static ACCENT: RefCell<String> = const { RefCell::new(String::new()) };
+    static FROSTED: Cell<bool> = const { Cell::new(true) };
 }
 
 /// Switches the accent colour (a name from `pear_core::ACCENTS`) now. Does nothing if it is already in effect.
@@ -481,6 +482,13 @@ fn refresh_frost_if_wallpaper_changed(config: &pear_core::Config) {
 pub fn watch_config(on_change: impl Fn(pear_core::Config) + 'static) {
     let load_and_notify = move |on_change: &dyn Fn(pear_core::Config)| {
         let config = pear_core::Config::load();
+        if FROSTED.with(|f| f.replace(config.frosted_glass)) != config.frosted_glass {
+            DRAWINGS.with(|d| {
+                for area in d.borrow().iter().filter_map(|w| w.upgrade()) {
+                    area.queue_draw();
+                }
+            });
+        }
         ACCENT.with(|a| {
             let hex = pear_core::accent_hex(&config.accent).to_string();
             if *a.borrow() != hex {
@@ -953,6 +961,13 @@ fn frost_at(radius: f64, dark: f64, light: f64, anchor_x: f64, anchor: f64) -> g
         cr.arc(radius, radius, radius, PI, 3.0 * FRAC_PI_2);
         cr.close_path();
         cr.clip();
+        // Frosted glass off: a plain, nearly solid colour instead of the blurred wallpaper.
+        if !FROSTED.with(Cell::get) {
+            let (r, g, b) = if is_dark() { (0.11, 0.11, 0.135) } else { (0.97, 0.97, 0.98) };
+            cr.set_source_rgba(r, g, b, if is_dark() { 0.94 } else { 0.95 });
+            let _ = cr.paint();
+            return;
+        }
         // The wallpaper as it is on the whole screen, shifted so this area shows the part behind it.
         let _ = cr.save();
         // A full-screen window shows exactly what is behind it; a smaller one is taken to sit in the middle of the screen.
@@ -1200,4 +1215,55 @@ fn translate_tree(w: &gtk::Widget) {
         translate_tree(&c);
         child = c.next_sibling();
     }
+}
+
+/// The accent colours as round swatches; the chosen one has a ring. Choosing one saves it and applies it at once.
+pub fn accent_swatches() -> gtk::Box {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let current = Rc::new(RefCell::new(pear_core::Config::load().accent));
+    let areas: Rc<RefCell<Vec<gtk::DrawingArea>>> = Rc::default();
+    for (name, hex) in pear_core::ACCENTS {
+        let area = gtk::DrawingArea::new();
+        area.set_content_width(26);
+        area.set_content_height(26);
+        let rgba = gdk::RGBA::parse(hex).unwrap_or(gdk::RGBA::BLUE);
+        {
+            let current = Rc::clone(&current);
+            area.set_draw_func(move |_, cr, w, h| {
+                let (w, h) = (w as f64, h as f64);
+                cr.set_source_rgba(rgba.red() as f64, rgba.green() as f64, rgba.blue() as f64, 1.0);
+                cr.arc(w / 2.0, h / 2.0, w / 2.0 - 4.0, 0.0, std::f64::consts::TAU);
+                let _ = cr.fill();
+                if current.borrow().eq_ignore_ascii_case(name) {
+                    let (tr, tg, tb) = text_rgb();
+                    cr.set_source_rgba(tr, tg, tb, 0.9);
+                    cr.set_line_width(2.0);
+                    cr.arc(w / 2.0, h / 2.0, w / 2.0 - 1.5, 0.0, std::f64::consts::TAU);
+                    let _ = cr.stroke();
+                }
+            });
+        }
+        register_drawing(&area);
+        let button = gtk::Button::new();
+        button.set_child(Some(&area));
+        button.add_css_class("flat");
+        button.set_tooltip_text(Some(name));
+        button.set_focusable(false);
+        {
+            let (current, areas) = (Rc::clone(&current), Rc::clone(&areas));
+            button.connect_clicked(move |_| {
+                *current.borrow_mut() = name.to_string();
+                let mut c = pear_core::Config::load();
+                c.accent = name.to_string();
+                let _ = c.save();
+                set_accent(name);
+                for a in areas.borrow().iter() {
+                    a.queue_draw();
+                }
+            });
+        }
+        areas.borrow_mut().push(area);
+        row.append(&button);
+    }
+    row
 }

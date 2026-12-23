@@ -39,7 +39,7 @@ impl PearWm {
     /// Writes the picture of the window (title bar included) and the request for the animation.
     fn genie_request(&mut self, window: &WindowElement, at: Point<i32, Logical>, mode: &str) -> bool {
         let Some(dir) = run_dir() else { return false };
-        if std::env::var_os("PEAR_NO_GENIE").is_some() {
+        if std::env::var_os("PEAR_NO_GENIE").is_some() || !self.window_animations {
             return false;
         }
         let Some((cw, ch, rgb)) = window.thumbnail(8000, 8000) else { return false };

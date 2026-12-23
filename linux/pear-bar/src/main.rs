@@ -8,6 +8,7 @@ mod appmenu;
 mod battery;
 mod calendar;
 mod clipboard;
+mod extras;
 mod media;
 
 use std::{cell::{Cell, RefCell}, rc::Rc};
@@ -44,6 +45,8 @@ button.notif-clear:disabled { opacity: 0.4; }
 .pear-bar .app-name { font-weight: bold; font-size: 13px; }
 .pear-bar .app-menu { font-size: 13px; }
 .pear-bar .battery-percent { font-size: 12px; margin-left: 5px; }
+.pear-bar .privacy-dot { font-size: 11px; color: #FF9F0A; }
+.pear-bar .privacy-dot.camera { color: #32D74B; }
 ";
 
 use pear_ui::g;
@@ -93,7 +96,12 @@ fn build(app: &gtk::Application) {
         }
         window.add_controller(motion);
         let (window, autohide) = (window.clone(), autohide.clone());
+        let slow = Cell::new(0u32);
         glib::timeout_add_local(std::time::Duration::from_millis(33), move || {
+            // The slide of an auto-hidden bar is drawn every time; only the idle checks are spaced out.
+            if hidden.get() == if autohide.get() { 1.0 } else { 0.0 } && pear_core::efficiency::skip(&slow) {
+                return glib::ControlFlow::Continue;
+            }
             let want = autohide.get() && near.get().is_none_or(|t| t.elapsed() > std::time::Duration::from_millis(500));
             let target = if want { 1.0 } else { 0.0 };
             let mut v = hidden.get();
@@ -142,6 +150,12 @@ fn build(app: &gtk::Application) {
         let app = app.clone();
         right.append(&media::bar_item(move |b| actions::media(&app, b)));
     }
+    let privacy_button = extras::privacy();
+    right.append(&privacy_button);
+    let disks_button = extras::disks(app);
+    right.append(&disks_button);
+    let input_button = extras::input_source();
+    right.append(&input_button);
     let brightness_button = item(g::BRIGHTNESS, 20, "Display brightness", actions::brightness);
 
     // The battery only shows on machines that have one, as on the Windows bar.
@@ -159,9 +173,9 @@ fn build(app: &gtk::Application) {
         right.append(&button);
     }
 
-    item(g::WIFI, 20, "Wi-Fi", actions::wifi);
-    item(g::BLUETOOTH, 20, "Bluetooth", actions::bluetooth);
-    item(g::VOLUME, 20, "Volume", actions::volume);
+    let wifi_button = item(g::WIFI, 20, "Wi-Fi", actions::wifi);
+    let bluetooth_button = item(g::BLUETOOTH, 20, "Bluetooth", actions::bluetooth);
+    let volume_button = item(g::VOLUME, 20, "Volume", actions::volume);
     let bell_button = item(g::BELL, 19, "Notifications", actions::notifications);
 
     let search = glyph_button(g::SEARCH, 19, "Search");
@@ -227,6 +241,14 @@ fn build(app: &gtk::Application) {
             brightness_button.set_visible(new.show_brightness);
             bell_button.set_visible(new.show_notifications);
             clipboard_button.set_visible(new.show_clipboard);
+            wifi_button.set_visible(new.bar_show_wifi);
+            bluetooth_button.set_visible(new.bar_show_bluetooth);
+            volume_button.set_visible(new.bar_show_sound);
+            input_button.set_visible(new.bar_show_input);
+            // The disk and the privacy dot also need something to show: their own timers decide that.
+            for (button, on) in [(&disks_button, new.bar_show_disks), (&privacy_button, new.bar_show_privacy)] {
+                if on { button.add_css_class("wanted") } else { button.remove_css_class("wanted"); button.set_visible(false) }
+            }
 
             // Clock in the middle of the bar, or at the right end.
             let centered_now = bar.center_widget().is_some();
@@ -260,7 +282,11 @@ fn build(app: &gtk::Application) {
     {
         let app = app.clone();
         let (bell, control_b, clip_b, clock_b) = (bell_for_panels, control.clone(), clip_for_panels, clock_button.clone());
+        let slow = std::cell::Cell::new(0u32);
         glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
+            if pear_core::efficiency::skip(&slow) {
+                return glib::ControlFlow::Continue;
+            }
             if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
                 let path = std::path::Path::new(&dir).join("pear").join("panel");
                 if let Ok(name) = std::fs::read_to_string(&path) {
