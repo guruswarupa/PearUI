@@ -11,6 +11,7 @@ use smithay::{
     desktop::{Window, WindowSurfaceType, space::SpaceElement},
     output::Output,
     reexports::{
+        wayland_protocols::xdg::shell::server::xdg_toplevel,
         wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
         wayland_server::protocol::wl_surface::WlSurface,
     },
@@ -181,6 +182,11 @@ impl WindowElement {
         self.deco().set_hover(hover)
     }
 
+    /// Draw the title bar again (the lights moved to the other side).
+    pub fn redraw_bar(&self) {
+        self.deco().mark_dirty();
+    }
+
     pub fn set_dark(&self, dark: bool) -> bool {
         self.deco().set_dark(dark)
     }
@@ -273,7 +279,8 @@ impl AsRenderElements<GlesRenderer> for WindowElement {
         let mut out: Vec<WindowRenderElement> = Vec::new();
         let inner = SpaceElement::geometry(&self.0);
         // A zoomed (maximized) window fills its space: square corners all round.
-        let zoomed = self.restore_point().is_some();
+        // Only a window that really fills the area is square; a snapped one keeps its rounded corners.
+        let zoomed = self.restore_point().is_some() && self.0.toplevel().is_some_and(|t| t.with_pending_state(|s| s.states.contains(xdg_toplevel::State::Maximized) || s.states.contains(xdg_toplevel::State::Fullscreen)));
 
         // The title bar.
         let width = inner.size.w;

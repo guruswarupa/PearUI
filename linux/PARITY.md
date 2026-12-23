@@ -58,6 +58,7 @@ is missing). **Todo** = not started. **N/A** = a Windows-only idea with no Linux
 | Wallpaper: Dynamic (day and night pictures) and Slideshow | Done | Settings, Personalization, Automatic. |
 | Launcher shortcuts, Search files, Folders first | Done | Rebinding search and All Apps; your own shortcuts can be added and removed in Settings, Shortcuts. |
 | Icon packs | Done | Ten packs (WhiteSur, McMojave Circle, Tela, Tela Circle, Colloid, Qogir, Fluent, Vimix, Reversal, Papirus) in Settings, Dock and Personalization; Install runs the installer in Terminal. |
+| Window buttons on the left or right | Done | Settings, Desktop & Stage, Windows. Snapped windows keep all four rounded corners; only a maximized or full-screen window is square. |
 | Window animations on / off | Done | Settings, Performance. |
 | Efficiency mode | Partial | Settings, PearUI, General: Auto / On / Off. While it is on the compositor naps longer when idle and the bar, Dock, notifications and widgets check things less often. Auto follows the power-saver profile or a battery at 20% or less. A window in full screen also counts as "on" in Auto. Todo: lowering other programs' priority. |
 | Startup items, in-app updater | Todo | Updates come from the package repos. |

@@ -418,6 +418,11 @@ fn desktop_page(shared: &Shared) -> gtk::Box {
     );
     group(
         &p,
+        "Windows",
+        &card(vec![choice_row(shared, "Window buttons", "Which side of the title bar the close, minimize and zoom buttons are on.", &["Left", "Right"], |c| c.window_buttons.clone(), |c, v| c.window_buttons = v)]),
+    );
+    group(
+        &p,
         "Widgets",
         &card(vec![
             switch_row(shared, "Widgets", "Clock, calendar and other cards on the desktop, above the wallpaper. Drag one to move it; right-click it to resize or remove it.", |c| c.widgets_enabled, |c, v| c.widgets_enabled = v),

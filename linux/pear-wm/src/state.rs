@@ -1,6 +1,6 @@
 use std::{cell::Cell, ffi::OsString, sync::Arc, time::{Instant, SystemTime}};
 
-use crate::element::WindowElement;
+use crate::{deco, element::WindowElement};
 
 use smithay::{
     desktop::{PopupManager, Space, WindowSurfaceType, layer_map_for_output},
@@ -237,7 +237,16 @@ impl PearWm {
         let first = self.theme_mtime.is_none();
         self.theme_mtime = mtime;
         self.refresh_desktop_config();
-        let dark = pear_core::Config::load().theme.is_dark();
+        let cfg = pear_core::Config::load();
+        let dark = cfg.theme.is_dark();
+        let right = cfg.window_buttons == "Right";
+        if right != deco::lights_right() {
+            deco::set_lights_right(right);
+            for w in self.space.elements() {
+                w.redraw_bar();
+            }
+            self.needs_redraw = true;
+        }
         if first || dark != dark_theme() {
             DARK.with(|d| d.set(dark));
             for w in self.space.elements() {

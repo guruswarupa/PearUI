@@ -28,22 +28,44 @@ pub enum Light {
 
 const LIGHTS: [Light; 3] = [Light::Close, Light::Minimize, Light::Zoom];
 
-fn light_center(i: usize) -> (f64, f64) {
-    (LIGHT_FIRST_X + LIGHT_STEP * i as f64, TITLE_H as f64 / 2.0)
+thread_local! {
+    static RIGHT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the lights are on the right of the title bar (Settings, Desktop & Stage, Window buttons).
+pub fn lights_right() -> bool {
+    RIGHT.with(|r| r.get())
+}
+
+pub fn set_lights_right(right: bool) {
+    RIGHT.with(|r| r.set(right));
+}
+
+/// Centre of light `i` (close, minimize, zoom) in a bar `width` wide. On the right the order reads minimize, zoom, close.
+fn light_center(i: usize, width: f64) -> (f64, f64) {
+    let y = TITLE_H as f64 / 2.0;
+    if lights_right() {
+        let from_right = [0.0, 2.0, 1.0][i];
+        (width - LIGHT_FIRST_X - LIGHT_STEP * from_right, y)
+    } else {
+        (LIGHT_FIRST_X + LIGHT_STEP * i as f64, y)
+    }
 }
 
 /// Which traffic light is at (x, y) in title-bar coordinates, if any.
-pub fn light_at(x: f64, y: f64) -> Option<Light> {
+pub fn light_at(x: f64, y: f64, width: f64) -> Option<Light> {
     LIGHTS.iter().enumerate().find_map(|(i, light)| {
-        let (cx, cy) = light_center(i);
+        let (cx, cy) = light_center(i, width);
         ((x - cx).hypot(y - cy) <= LIGHT_HIT).then_some(*light)
     })
 }
 
 /// Whether (x, y) is over the group of lights, which shows their glyphs on hover.
-pub fn over_lights(x: f64, y: f64) -> bool {
-    let (last_x, _) = light_center(LIGHTS.len() - 1);
-    (0.0..TITLE_H as f64).contains(&y) && (0.0..last_x + LIGHT_HIT + 4.0).contains(&x)
+pub fn over_lights(x: f64, y: f64, width: f64) -> bool {
+    let xs = [light_center(0, width).0, light_center(1, width).0, light_center(2, width).0];
+    let lo = xs.iter().cloned().fold(f64::MAX, f64::min) - LIGHT_HIT - 4.0;
+    let hi = xs.iter().cloned().fold(f64::MIN, f64::max) + LIGHT_HIT + 4.0;
+    (0.0..TITLE_H as f64).contains(&y) && (lo..hi).contains(&x)
 }
 
 /// Everything the title bar depends on, kept with the window.
@@ -88,6 +110,10 @@ impl DecoState {
         self.hover = hover;
         self.dirty |= changed;
         changed
+    }
+
+    pub fn mark_dirty(&mut self) {
+        self.dirty = true;
     }
 
     pub fn set_square(&mut self, square: bool) -> bool {
@@ -171,7 +197,7 @@ impl DecoState {
         let palette = [(1.0, 0.373, 0.341), (0.996, 0.737, 0.180), (0.157, 0.784, 0.251)];
         let inactive = if self.dark { (0.33, 0.33, 0.345) } else { (0.78, 0.78, 0.795) };
         for (i, light) in LIGHTS.iter().enumerate() {
-            let (cx, cy) = light_center(i);
+            let (cx, cy) = light_center(i, w);
             let fill = if coloured { palette[i] } else { inactive };
             cr.arc(cx, cy, LIGHT_DIAMETER / 2.0, 0.0, 2.0 * PI);
             cr.set_source_rgb(fill.0, fill.1, fill.2);
