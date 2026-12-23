@@ -5,12 +5,14 @@ use gtk4::{self as gtk, gio, glib, prelude::*};
 const API: &str = "https://api.github.com/repos/guruswarupa/PearUI/releases?per_page=30";
 pub const RELEASES: &str = "https://github.com/guruswarupa/PearUI/releases";
 
-/// The newest tag that starts with `linux` (for example `linux-v0.2.0`), from the releases JSON.
+/// The newest release that has Linux packages, from the releases JSON: a `linux-v…` tag, or any other tag whose release
+/// carries a `.deb`, `.rpm` or `.pkg.tar.zst` (releases are made for Windows and Linux together).
 pub fn newest_linux_tag(json: &str) -> Option<String> {
     let mut best: Option<(Vec<u32>, String)> = None;
     for part in json.split("\"tag_name\"").skip(1) {
         let tag = part.trim_start().trim_start_matches(':').trim_start().trim_start_matches('"').split('"').next().unwrap_or("");
-        if !tag.to_lowercase().starts_with("linux") {
+        let has_packages = part.contains(".deb\"") || part.contains(".rpm\"") || part.contains(".pkg.tar.zst\"");
+        if !(tag.to_lowercase().starts_with("linux") || has_packages) {
             continue;
         }
         let numbers: Vec<u32> = tag.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).filter_map(|s| s.parse().ok()).collect();
@@ -103,6 +105,17 @@ mod tests {
         assert_eq!(newest_linux_tag(json).as_deref(), Some("linux-v0.10.1"));
         assert_eq!(newest_linux_tag(r#"[{"tag_name": "v1.7.0"}]"#), None);
         assert_eq!(newest_linux_tag(""), None);
+    }
+
+    #[test]
+    fn a_common_release_counts_when_it_carries_linux_packages() {
+        // v1.7.1 is Windows only; v1.8.0 has the packages next to the installer.
+        let json = r#"[{"tag_name": "v1.8.0", "assets": [{"name": "PearUI-Setup-1.8.0.exe"}, {"name": "pearui_1.8.0-1_amd64.deb"}]},
+                       {"tag_name": "v1.7.1", "assets": [{"name": "PearUI-Setup-1.7.1.exe"}]},
+                       {"tag_name": "linux-v0.1.0", "assets": [{"name": "pearui_0.1.0-1_amd64.deb"}]}]"#;
+        assert_eq!(newest_linux_tag(json).as_deref(), Some("v1.8.0"));
+        assert!(is_newer("v1.8.0", "0.1.0"));
+        assert!(!is_newer("v1.8.0", "1.8.0"));
     }
 
     #[test]

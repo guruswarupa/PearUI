@@ -36,7 +36,7 @@ REPO
 sudo pacman -Syu pearui
 ```
 
-The packages are also attached to each GitHub release (tags that start with `linux-v`).
+The packages are also attached to each GitHub release, next to the Windows installer.
 
 ## What is installed
 
@@ -53,7 +53,8 @@ machines without a GPU driver).
 
 ## Releasing
 
-Push a tag such as `linux-v0.2.0`. `.github/workflows/linux-packages.yml` builds the three packages in clean Debian,
+Push a tag such as `v1.8.0`: the same tag builds the Windows installer (`release.yml`) and the Linux packages, and both end up on one release
+(a tag such as `linux-v1.8.1` builds just the Linux packages). `.github/workflows/linux-packages.yml` builds the three packages in clean Debian,
 Fedora and Arch containers, puts the version from the tag into every crate (so "Check for Updates" agrees with the package),
 attaches the packages to a release, and refreshes the repositories on the `gh-pages` branch (under `linux/`).
 One-time setup: in the repository's Settings → Pages, serve the `gh-pages` branch.

@@ -101,7 +101,7 @@ REPO
 sudo pacman -Syu pearui
 ```
 
-Then choose **PearUI** at the login screen (or run `pearui-session` from a text console). The packages are also attached to each [release](https://github.com/guruswarupa/PearUI/releases) whose tag starts with `linux-v`. They are not signed yet, which is why the commands skip signature checks. More in [`linux/packaging`](linux/packaging/README.md).
+Then choose **PearUI** at the login screen (or run `pearui-session` from a text console). Each [release](https://github.com/guruswarupa/PearUI/releases) carries the Linux packages next to the Windows installer: one tag builds both. They are not signed yet, which is why the commands skip signature checks. More in [`linux/packaging`](linux/packaging/README.md).
 
 ---
 
