@@ -57,6 +57,8 @@ Requires:       rsms-inter-fonts
 Requires:       google-noto-sans-fonts
 Requires:       google-noto-sans-cjk-fonts
 Requires:       google-noto-color-emoji-fonts
+Requires:       google-noto-sans-devanagari-fonts
+Requires:       google-noto-sans-hebrew-fonts
 Requires:       papirus-icon-theme
 Requires:       adwaita-icon-theme
 Requires:       adwaita-cursor-theme
