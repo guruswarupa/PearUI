@@ -131,6 +131,8 @@ pub struct Config {
     // Desktop
     /// One app on stage at a time; the others wait in a strip at the left edge.
     pub stage_manager: bool,
+    /// The accent colour's name (one of `ACCENTS`).
+    pub accent: String,
     /// The Shelf: a place to hold files while you gather them (a panel at the right edge).
     pub shelf_enabled: bool,
     /// A thin tab at the right edge that opens the Shelf when you drag files onto it.
@@ -153,6 +155,23 @@ pub struct Config {
 }
 
 /// What a hot corner can do (the first entry is "nothing").
+/// The accent colours, as the Windows build has them: name and colour.
+pub const ACCENTS: [(&str, &str); 8] = [
+    ("Blue", "#0A84FF"),
+    ("Purple", "#A05AE0"),
+    ("Pink", "#F04F9A"),
+    ("Red", "#F0443A"),
+    ("Orange", "#F7821B"),
+    ("Yellow", "#F5B400"),
+    ("Green", "#34B84A"),
+    ("Graphite", "#8C8C8C"),
+];
+
+/// The colour (as `#RRGGBB`) of an accent by name; blue when the name is not one of them.
+pub fn accent_hex(name: &str) -> &'static str {
+    ACCENTS.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, h)| *h).unwrap_or(ACCENTS[0].1)
+}
+
 pub const CORNER_ACTIONS: [&str; 9] = ["None", "All Apps", "Desktop", "Search", "Terminal", "Notification Center", "Control Center", "Stage Manager", "Mission Control"];
 
 impl Default for Config {
@@ -185,6 +204,7 @@ impl Default for Config {
             dock_running_dots: true,
             dock_autohide: false,
             stage_manager: false,
+            accent: "Blue".into(),
             shelf_enabled: false,
             shelf_edge_tab: true,
             hot_corners: ["None".into(), "None".into(), "None".into(), "None".into()],
@@ -272,6 +292,7 @@ impl Config {
                 "dock_running_dots" => c.dock_running_dots = flag(value, c.dock_running_dots),
                 "dock_autohide" => c.dock_autohide = flag(value, c.dock_autohide),
                 "stage_manager" => c.stage_manager = flag(value, c.stage_manager),
+                "accent" if ACCENTS.iter().any(|(n, _)| n.eq_ignore_ascii_case(value)) => c.accent = ACCENTS.iter().find(|(n, _)| n.eq_ignore_ascii_case(value)).map(|(n, _)| n.to_string()).unwrap_or_default(),
                 "shelf_enabled" => c.shelf_enabled = flag(value, c.shelf_enabled),
                 "shelf_edge_tab" => c.shelf_edge_tab = flag(value, c.shelf_edge_tab),
                 "notification_banners" => c.notification_banners = flag(value, c.notification_banners),
@@ -316,7 +337,7 @@ impl Config {
         t.push_str(&format!("battery_percent = {}\nshow_brightness = {}\nshow_notifications = {}\nshow_clipboard = {}\nbar_autohide = {}\n\n", b(self.battery_percent), b(self.show_brightness), b(self.show_notifications), b(self.show_clipboard), b(self.bar_autohide)));
         t.push_str(&format!("clipboard_history = {}\nclipboard_images = {}\n\n", b(self.clipboard_history), b(self.clipboard_images)));
         t.push_str(&format!("terminal_opacity = {}\nterminal_shell = {}\n\n", self.terminal_opacity, self.terminal_shell));
-        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\nshelf_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), b(self.shelf_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
+        t.push_str(&format!("dock_icon_size = {}\ndock_magnification = {}\ndock_magnified_size = {}\ndock_corner_radius = {}\ndock_show_all_apps = {}\ndock_running_dots = {}\ndock_autohide = {}\nstage_manager = {}\naccent = {}\nshelf_enabled = {}\nshelf_edge_tab = {}\nnotification_banners = {}\nfocus_mode = {}\nfocus_until = {}\nhot_corner_tl = {}\nhot_corner_tr = {}\nhot_corner_bl = {}\nhot_corner_br = {}\nlanguage = {}\nwelcome_done = {}\n", self.dock_icon_size, b(self.dock_magnification), self.dock_magnified_size, self.dock_corner_radius, b(self.dock_show_all_apps), b(self.dock_running_dots), b(self.dock_autohide), b(self.stage_manager), self.accent, b(self.shelf_enabled), b(self.shelf_edge_tab), b(self.notification_banners), b(self.focus_mode), self.focus_until, self.hot_corners[0], self.hot_corners[1], self.hot_corners[2], self.hot_corners[3], self.language, b(self.welcome_done)));
         t
     }
 

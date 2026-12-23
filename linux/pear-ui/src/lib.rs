@@ -153,6 +153,8 @@ pub fn register_drawing(area: &gtk::DrawingArea) {
 }
 
 fn palette_css(p: &Palette) -> String {
+    let accent = ACCENT.with(|a| a.borrow().clone());
+    let accent = if accent.is_empty() { p.accent.to_string() } else { accent };
     format!(
         "@define-color pear_text {};\n@define-color pear_secondary {};\n@define-color pear_bar_bg {};\n@define-color pear_bar_line {};\n\
          @define-color pear_popup_bg {};\n@define-color pear_popup_border {};\n@define-color pear_separator {};\n\
@@ -163,7 +165,7 @@ fn palette_css(p: &Palette) -> String {
          @define-color pear_dim {};\n@define-color pear_accent {};\n",
         p.text, p.secondary, p.bar_bg, p.bar_line, p.popup_bg, p.popup_border, p.separator, p.hover, p.pressed, p.window,
         p.card, p.sidebar, p.field, p.tile, p.glass, p.slider_track, p.slider_fill, p.dock_top, p.dock_bottom, p.dock_border,
-        p.tooltip, p.dim, p.accent
+        p.tooltip, p.dim, accent
     )
 }
 
@@ -364,6 +366,18 @@ pub fn apply_icon_theme(name: &str) {
     }
 }
 
+thread_local! {
+    static ACCENT: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Switches the accent colour (a name from `pear_core::ACCENTS`) now. Does nothing if it is already in effect.
+pub fn set_accent(name: &str) {
+    let hex = pear_core::accent_hex(name).to_string();
+    if ACCENT.with(|a| a.replace(hex.clone())) != hex {
+        apply_theme_css();
+    }
+}
+
 /// Switches the theme now. Does nothing if it is already in effect.
 pub fn set_dark(dark: bool) {
     if IS_DARK.with(|d| d.replace(dark)) != dark {
@@ -467,6 +481,16 @@ fn refresh_frost_if_wallpaper_changed(config: &pear_core::Config) {
 pub fn watch_config(on_change: impl Fn(pear_core::Config) + 'static) {
     let load_and_notify = move |on_change: &dyn Fn(pear_core::Config)| {
         let config = pear_core::Config::load();
+        ACCENT.with(|a| {
+            let hex = pear_core::accent_hex(&config.accent).to_string();
+            if *a.borrow() != hex {
+                *a.borrow_mut() = hex;
+                // set_dark below redraws when the theme changes; otherwise do it here
+                if is_dark() == config.theme.is_dark() {
+                    apply_theme_css();
+                }
+            }
+        });
         set_dark(config.theme.is_dark());
         apply_icon_theme(&config.icon_theme);
         pear_core::loc::set(&config.language);
