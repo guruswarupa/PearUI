@@ -6,11 +6,11 @@ use gtk4::glib;
 
 /// "Restart PearUI": stops the bar, Dock, wallpaper and clipboard recorder and starts them again.
 pub fn restart_ui() -> glib::ExitCode {
-    for name in ["pear-bar", "pear-dock", "pear-wallpaper", "pear-clipd", "pear-notify", "pear-stage", "pear-genie"] {
+    for name in ["pear-bar", "pear-dock", "pear-wallpaper", "pear-clipd", "pear-notify", "pear-stage", "pear-genie", "pear-snap", "pear-shelf", "pear-widgets"] {
         let _ = Command::new("pkill").args(["-x", name]).status();
     }
     std::thread::sleep(std::time::Duration::from_millis(400));
-    for name in ["pear-wallpaper", "pear-bar", "pear-dock", "pear-clipd", "pear-notify", "pear-stage", "pear-genie"] {
+    for name in ["pear-wallpaper", "pear-bar", "pear-dock", "pear-clipd", "pear-notify", "pear-stage", "pear-genie", "pear-snap", "pear-shelf", "pear-widgets"] {
         pear_core::spawn_sibling(name);
         std::thread::sleep(std::time::Duration::from_millis(150));
     }

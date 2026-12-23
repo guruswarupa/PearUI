@@ -80,6 +80,8 @@ sh linux/packaging/stage.sh %{buildroot}
 %license LICENSE
 %{_bindir}/pear-*
 %{_bindir}/pearui-session
+%{_bindir}/pearui-boot-setup
+%{_datadir}/plymouth/themes/pearui/
 %{_prefix}/lib/pearui/
 %{_datadir}/pearui/
 %{_datadir}/wayland-sessions/pearui.desktop

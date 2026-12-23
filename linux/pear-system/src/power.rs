@@ -56,7 +56,11 @@ impl Action {
                 pear_core::spawn_sibling_with("pear-system", &["quit"]);
             }
             Action::Lock => {
-                let _ = Command::new("loginctl").arg("lock-session").spawn();
+                if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+                    let dir = std::path::Path::new(&dir).join("pear");
+                    let _ = std::fs::create_dir_all(&dir);
+                    let _ = std::fs::write(dir.join("cmd"), "lock");
+                }
             }
         }
     }

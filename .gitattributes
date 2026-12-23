@@ -1,2 +1,5 @@
 # Raw screen captures used as test fixtures (windows/native/PearHook/tests/fixtures): never convert line endings.
 *.bgra binary
+
+# Packaging scripts and the boot theme run on Linux: always LF.
+linux/packaging/** text eol=lf

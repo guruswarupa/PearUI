@@ -42,8 +42,11 @@ fn open_panel(name: &str) {
 impl PearWm {
     /// The window that has the keyboard, if it is an ordinary window.
     pub fn focused_window(&self) -> Option<WindowElement> {
-        let surface = self.seat.get_keyboard().and_then(|k| k.current_focus())?;
-        self.space.elements().find(|w| w.toplevel().is_some_and(|t| t.wl_surface() == &surface)).cloned()
+        let focused = self.seat.get_keyboard().and_then(|k| k.current_focus()).and_then(|surface| {
+            self.space.elements().find(|w| w.toplevel().is_some_and(|t| t.wl_surface() == &surface)).cloned()
+        });
+        // A panel (the menu bar, the dock) may hold the keyboard: then it is the front window the bar is showing.
+        focused.or_else(|| self.space.elements().rev().find(|w| w.is_ssd()).cloned())
     }
 
     pub fn run_binding(&mut self, b: &Binding) {
@@ -59,9 +62,15 @@ impl PearWm {
             "notifications" => open_panel("notifications"),
             "calendar" => open_panel("calendar"),
             "explorer" | "finder" => self.toggle_app("org.pearui.finder", "pear-finder"),
-            "taskmanager" => pear_core::spawn_sibling_with("pear-system", &["forcequit"]),
+            "taskmanager" => self.toggle_app("org.pearui.activitymonitor", "pear-activity"),
             "settings" => pear_core::spawn_sibling_with("pear-system", &["settings"]),
             "restore" => self.restore_minimized(),
+            "lock" => self.lock_screen(),
+            "shelf" => pear_core::spawn_sibling_with("pear-shelf", &["--toggle"]),
+            "mission-control" => pear_core::spawn_sibling("pear-mission"),
+            "desktop-next" => self.step_desktop(true),
+            "desktop-prev" => self.step_desktop(false),
+            "snap-layouts" => self.snap_layouts_for_focused(),
             "quit-pearui" => self.loop_signal.stop(),
             "desktop" => self.show_desktop(),
             "win-close" => {
@@ -131,21 +140,12 @@ impl PearWm {
     /// Puts the window in front into part of the free area of the screen (fractions of it), like Win+Left.
     fn place(&mut self, x: f64, y: f64, w: f64, h: f64) {
         let Some(window) = self.focused_window() else { return };
-        let Some(top) = window.toplevel().cloned() else { return };
         let Some(output) = self.space.outputs().next().cloned() else { return };
         let zone = layer_map_for_output(&output).non_exclusive_zone();
-        if window.restore_point().is_none() {
-            let here = self.space.element_location(&window).unwrap_or_default();
-            window.set_restore_point(Some((here, window.client_geometry().size)));
-        }
         let loc: Point<i32, Logical> = (zone.loc.x + (zone.size.w as f64 * x).round() as i32, zone.loc.y + (zone.size.h as f64 * y).round() as i32).into();
-        let size = ((zone.size.w as f64 * w).round() as i32, ((zone.size.h as f64 * h).round() as i32 - TITLE_H).max(100));
-        top.with_pending_state(|s| {
-            s.states.unset(xdg_toplevel::State::Maximized);
-            s.size = Some(size.into());
-        });
-        top.send_pending_configure();
-        self.space.map_element(window, loc, true);
+        let size: smithay::utils::Size<i32, Logical> = ((zone.size.w as f64 * w).round() as i32, (zone.size.h as f64 * h).round() as i32).into();
+        // The same placing as a drag to the screen edge, so Snap Assist is offered here too.
+        self.place_rect(&window, smithay::utils::Rectangle::new(loc, size), false);
     }
 
     /// Centres the window in the free area of the screen.
@@ -296,6 +296,51 @@ impl PearWm {
             } else {
                 i += 1;
             }
+        }
+        self.focus_top();
+    }
+
+    /// How many desktops are in use: the one shown, and any that has a window.
+    pub fn desktop_count(&self) -> usize {
+        self.parked.iter().map(|(_, _, n)| *n).chain(std::iter::once(self.desktop)).max().unwrap_or(1)
+    }
+
+    /// Ctrl+Win+Left / Right: the neighbouring desktop (the one after the last in use is a new, empty one).
+    pub fn step_desktop(&mut self, forward: bool) {
+        let count = self.desktop_count();
+        let n = if forward { (self.desktop + 1).min((count + 1).min(10)) } else { self.desktop.saturating_sub(1).max(1) };
+        self.go_desktop(n);
+    }
+
+    /// Sends the window with this id (wherever it is) to desktop N.
+    pub fn move_window_id_to_desktop(&mut self, id: u32, n: usize) {
+        use smithay::reexports::wayland_server::Resource;
+        if n == 0 || n > 10 {
+            return;
+        }
+        let hit = |w: &WindowElement| w.toplevel().is_some_and(|t| crate::input::win_id(t.wl_surface()) == id);
+        // on a desktop now parked: just re-label (or bring it here)
+        if let Some(i) = self.parked.iter().position(|(w, _, _)| hit(w)) {
+            if n == self.desktop {
+                let (w, at, _) = self.parked.remove(i);
+                self.space.map_element(w, at, false);
+            } else {
+                self.parked[i].2 = n;
+            }
+            self.needs_redraw = true;
+            return;
+        }
+        if n == self.desktop {
+            return;
+        }
+        let found = self.space.elements().find(|w| hit(w)).cloned();
+        if let Some(w) = found {
+            let at = self.space.element_location(&w).unwrap_or_default();
+            self.space.unmap_elem(&w);
+            self.parked.push((w, at, n));
+        } else if let Some(i) = self.minimized.iter().position(|(w, _)| hit(w)) {
+            let (w, at) = self.minimized.remove(i);
+            self.parked.push((w, at, n));
         }
         self.focus_top();
     }

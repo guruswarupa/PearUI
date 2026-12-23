@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=PearUI
+Description=A white pear on black with a progress bar, as a Mac starts up
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/pearui
+ScriptFile=/usr/share/plymouth/themes/pearui/pearui.script

@@ -24,6 +24,7 @@ Installed-Size: $size
 Maintainer: PearUI <https://github.com/guruswarupa/PearUI>
 Homepage: https://github.com/guruswarupa/PearUI
 Depends: libgtk-4-1 (>= 4.12), libgtk4-layer-shell0, libvte-2.91-gtk4-0, cage, dbus-user-session, libxkbcommon0, libegl1, libgles2, libwayland-client0, librsvg2-common, pciutils, wl-clipboard, playerctl, brightnessctl, grim, slurp, pipewire-pulse, wireplumber, network-manager, bluez, curl, zip, unzip, libarchive-tools, polkitd | policykit-1, xdg-desktop-portal-gtk, udisks2, fonts-inter, fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji, papirus-icon-theme, adwaita-icon-theme
+Recommends: greetd, plymouth
 Description: PearUI, a macOS-style desktop
  A Wayland desktop with its own compositor, a menu bar, a Dock with window
  previews, All Apps, Finder, Terminal, Control Center, notifications, Stage

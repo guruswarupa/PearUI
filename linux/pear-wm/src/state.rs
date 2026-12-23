@@ -54,6 +54,7 @@ pub struct PearWm {
     pub dnd_offset: smithay::utils::Point<i32, smithay::utils::Logical>,
     /// Last window list written for the Dock.
     pub published_windows: String,
+    pub published_desktops: String,
     /// The app window that was focused last (a panel taking keyboard focus does not change it).
     pub active_toplevel: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
 
@@ -71,6 +72,21 @@ pub struct PearWm {
     /// What the genie animations are waiting to do (when, and what).
     pub pending: Vec<(Instant, crate::genie::Pending)>,
     pub genie_seq: u32,
+    /// Where a window being dragged to a screen edge would snap (shown as a tinted area).
+    pub snap_preview: Option<smithay::utils::Rectangle<i32, Logical>>,
+    /// Where the snap area started from and when, so it can glide to its place.
+    pub snap_from: smithay::utils::Rectangle<i32, Logical>,
+    pub snap_t0: Instant,
+    /// The glass picture of the snap area, kept while its size does not change.
+    pub snap_glass: Option<((i32, i32), bool, smithay::backend::renderer::element::memory::MemoryRenderBuffer)>,
+    /// The pointer is on a window's green button since then: the snap layouts flyout opens after a moment.
+    pub snap_hover: Option<(std::time::Instant, WindowElement)>,
+    pub snap_flyout_shown: bool,
+    pub snap_seq: u32,
+    pub left_down: bool,
+    /// The screen is locked: all input goes to the `pear-lock` surface.
+    pub locked: bool,
+    pub lock_at: Option<std::time::Instant>,
     /// Stage Manager is on.
     pub stage_on: bool,
     /// Windows Stage Manager has tucked away (ids as in the window list).
@@ -125,6 +141,7 @@ impl PearWm {
             dnd_icon: None,
             dnd_offset: (0, 0).into(),
             published_windows: String::from("\u{0}"),
+            published_desktops: String::from("\u{0}"),
             active_toplevel: None,
             space: Space::default(),
             minimized: Vec::new(),
@@ -133,6 +150,16 @@ impl PearWm {
             switcher: None,
             super_tap: None,
             pending: Vec::new(),
+            snap_preview: None,
+            snap_hover: None,
+            snap_flyout_shown: false,
+            snap_seq: 0,
+            left_down: false,
+            locked: false,
+            lock_at: None,
+            snap_from: smithay::utils::Rectangle::new((0, 0).into(), (1, 1).into()),
+            snap_t0: Instant::now(),
+            snap_glass: None,
             genie_seq: 0,
             stage_on: false,
             stage_reveal: false,

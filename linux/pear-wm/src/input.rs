@@ -108,6 +108,51 @@ impl PearWm {
         }
     }
 
+    /// Tells Mission Control about the virtual desktops: `current TAB n`, then one line per window,
+    /// `id TAB desktop TAB minimized TAB app_id TAB title`, in `$XDG_RUNTIME_DIR/pear/desktops`.
+    pub fn publish_desktops(&mut self) {
+        use smithay::reexports::wayland_server::Resource;
+        let mut lines = vec![format!("current\t{}", self.desktop)];
+        let clean = |t: String| t.replace(['\t', '\n'], " ");
+        let mut add = |w: &WindowElement, desktop: usize, minimized: bool| {
+            let Some(top) = w.toplevel() else { return };
+            if !smithay::utils::IsAlive::alive(w) {
+                return;
+            }
+            let (app_id, title) = smithay::wayland::compositor::with_states(top.wl_surface(), |st| {
+                let d = st.data_map.get::<smithay::wayland::shell::xdg::XdgToplevelSurfaceData>().unwrap().lock().unwrap();
+                (d.app_id.clone().unwrap_or_default(), d.title.clone().unwrap_or_default())
+            });
+            if app_id.is_empty() && title.is_empty() {
+                return;
+            }
+            lines.push(format!("{}\t{}\t{}\t{}\t{}", crate::input::win_id(top.wl_surface()), desktop, minimized as u8, clean(app_id), clean(title)));
+        };
+        let here = self.desktop;
+        for w in self.space.elements() {
+            add(w, here, false);
+        }
+        for (w, _) in &self.minimized {
+            add(w, here, true);
+        }
+        for (w, _, n) in &self.parked {
+            add(w, *n, false);
+        }
+        let text = lines.join("\n");
+        if text == self.published_desktops {
+            return;
+        }
+        self.published_desktops = text.clone();
+        if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+            let dir = std::path::Path::new(&dir).join("pear");
+            let _ = std::fs::create_dir_all(&dir);
+            let tmp = dir.join("desktops.tmp");
+            if std::fs::write(&tmp, &text).is_ok() {
+                let _ = std::fs::rename(&tmp, dir.join("desktops"));
+            }
+        }
+    }
+
     /// Brings the window with this id (from `publish_windows`) to the front, un-minimizing it first.
     pub fn focus_window_id(&mut self, id: u32) {
         // A click on a card in the strip brings that app on stage and the strip goes back.
@@ -144,6 +189,18 @@ impl PearWm {
         let _ = std::fs::remove_file(&path);
         if cmd.trim() == "quit" {
             self.loop_signal.stop();
+            return;
+        }
+        if cmd.trim() == "lock" {
+            self.lock_screen();
+            return;
+        }
+        if cmd.trim() == "unlock" {
+            self.unlock_screen();
+            return;
+        }
+        // Locked: nothing but unlocking is listened to.
+        if self.locked {
             return;
         }
         // `thumb 12 14`: write a small picture of each of those windows for the Dock's previews.
@@ -187,6 +244,67 @@ impl PearWm {
             if let Some(window) = found {
                 if window.restore_point().is_none() {
                     self.toggle_maximize(&window);
+                }
+            }
+            return;
+        }
+        // `dragwindow`: the menu bar was pressed on a blank spot while the button is held down: move the window in front with it.
+        if cmd.trim() == "dragwindow" {
+            if let Some(window) = self.focused_window() {
+                let pointer = self.seat.get_pointer().unwrap();
+                // Only while the button is still down: a drag that started after the release would never end.
+                if self.left_down {
+                    let serial = SERIAL_COUNTER.next_serial();
+                    let here = pointer.current_location();
+                    // A maximized window comes down to its old size under the pointer, as it does when its title bar is dragged.
+                    if let Some((_, size)) = window.restore_point() {
+                        self.toggle_maximize(&window);
+                        let at: Point<i32, Logical> = ((here.x as i32 - size.w / 2).max(0), (here.y as i32).max(28)).into();
+                        self.space.map_element(window.clone(), at, true);
+                    }
+                    if let Some(initial_location) = self.space.element_location(&window) {
+                        self.space.raise_element(&window, true);
+                        self.begin_grab(window, GrabKind::Move { initial_location }, BTN_LEFT, serial);
+                    }
+                }
+            }
+            return;
+        }
+        // `snap 12 0 0 0.5 1`: put that window into that part of the free area of the screen (the layouts flyout).
+        if let Some(rest) = cmd.trim().strip_prefix("snap ") {
+            let f: Vec<&str> = rest.split_whitespace().collect();
+            if let [id, x, y, w, h] = f[..] {
+                if let (Ok(id), Ok(x), Ok(y), Ok(w), Ok(h)) = (id.parse::<u32>(), x.parse::<f64>(), y.parse::<f64>(), w.parse::<f64>(), h.parse::<f64>()) {
+                    let found = self.space.elements().find(|win| win.toplevel().is_some_and(|t| crate::input::win_id(t.wl_surface()) == id)).cloned();
+                    if let Some(window) = found {
+                        let rect = self.zone_rect((x, y, w, h));
+                        self.place_rect(&window, rect, true);
+                        self.space.raise_element(&window, true);
+                        if let (Some(top), Some(kb)) = (window.toplevel(), self.seat.get_keyboard()) {
+                            kb.set_focus(self, Some(top.wl_surface().clone()), SERIAL_COUNTER.next_serial());
+                        }
+                    }
+                }
+            }
+            self.snap_flyout_shown = false;
+            self.snap_hover = None;
+            return;
+        }
+        // `key Ctrl+Shift+T`: type that shortcut into the window in front (the menu bar's menus).
+        if let Some(chord) = cmd.trim().strip_prefix("key ") {
+            self.send_chord(chord.trim());
+            return;
+        }
+        // `desk 2`: show virtual desktop 2 (Mission Control). `movewin 12 3`: send window 12 to desktop 3.
+        if let Some(n) = cmd.trim().strip_prefix("desk ").and_then(|n| n.trim().parse::<usize>().ok()) {
+            self.go_desktop(n);
+            return;
+        }
+        if let Some(rest) = cmd.trim().strip_prefix("movewin ") {
+            let f: Vec<&str> = rest.split_whitespace().collect();
+            if let [id, n] = f[..] {
+                if let (Ok(id), Ok(n)) = (id.parse::<u32>(), n.parse::<usize>()) {
+                    self.move_window_id_to_desktop(id, n);
                 }
             }
             return;
@@ -457,8 +575,51 @@ impl PearWm {
         }
     }
 
+    /// While the screen is locked, only the lock screen hears from the keyboard and the pointer: no shortcuts, no hot corners.
+    fn locked_input<I: InputBackend>(&mut self, event: InputEvent<I>) {
+        let (Some(pointer), Some(keyboard)) = (self.seat.get_pointer(), self.seat.get_keyboard()) else { return };
+        let lock = self.lock_surface();
+        if keyboard.current_focus() != lock {
+            keyboard.set_focus(self, lock, SERIAL_COUNTER.next_serial());
+        }
+        match event {
+            InputEvent::Keyboard { event, .. } => {
+                let serial = SERIAL_COUNTER.next_serial();
+                keyboard.input::<(), _>(self, event.key_code(), event.state(), serial, Event::time(&event), |_, _, _| FilterResult::Forward);
+            }
+            InputEvent::PointerMotionAbsolute { event, .. } => {
+                let Some(output) = self.space.outputs().next() else { return };
+                let Some(geo) = self.space.output_geometry(output) else { return };
+                let pos = event.position_transformed(geo.size) + geo.loc.to_f64();
+                let under = self.surface_under(pos);
+                pointer.motion(self, under, &MotionEvent { location: pos, serial: SERIAL_COUNTER.next_serial(), time: event.time() });
+                pointer.frame(self);
+            }
+            InputEvent::PointerButton { event, .. } => {
+                pointer.button(self, &ButtonEvent { button: event.button_code(), state: event.state(), serial: SERIAL_COUNTER.next_serial(), time: event.time() });
+                pointer.frame(self);
+            }
+            InputEvent::PointerAxis { event, .. } => {
+                let mut frame = AxisFrame::new(event.time()).source(event.source());
+                for axis in [Axis::Horizontal, Axis::Vertical] {
+                    if let Some(v) = event.amount(axis) {
+                        frame = frame.value(axis, v);
+                    }
+                }
+                pointer.axis(self, frame);
+                pointer.frame(self);
+            }
+            _ => {}
+        }
+        self.needs_redraw = true;
+    }
+
     pub fn process_input_event<I: InputBackend>(&mut self, event: InputEvent<I>) {
         self.needs_redraw = true;
+        if self.locked {
+            self.locked_input(event);
+            return;
+        }
         match event {
             InputEvent::Keyboard { event, .. } => {
                 let serial = SERIAL_COUNTER.next_serial();
@@ -517,6 +678,28 @@ impl PearWm {
                     let local = w.bar_local(pos - l.to_f64());
                     (w.is_ssd() && deco::over_lights(local.x, local.y)).then(|| w.clone())
                 });
+                // Resting on the green button for a moment brings up the snap layouts.
+                let over_zoom = self.space.element_under(pos).and_then(|(w, l)| {
+                    let local = w.bar_local(pos - l.to_f64());
+                    (w.is_ssd() && deco::light_at(local.x, local.y) == Some(deco::Light::Zoom)).then(|| w.clone())
+                });
+                match over_zoom {
+                    Some(w) => {
+                        if self.snap_hover.as_ref().map(|(_, h)| h != &w).unwrap_or(true) {
+                            self.snap_hover = Some((Instant::now(), w));
+                            self.snap_flyout_shown = false;
+                        }
+                    }
+                    None => {
+                        // The flyout takes the pointer once it is up, so only forget when none is showing.
+                        if !self.snap_flyout_shown {
+                            self.snap_hover = None;
+                        } else if self.layer_surface_under(pos, &[Layer::Overlay, Layer::Top]).is_none() {
+                            self.snap_hover = None;
+                            self.snap_flyout_shown = false;
+                        }
+                    }
+                }
                 let mut changed = false;
                 for w in self.space.elements() {
                     changed |= w.set_lights_hover(hovered.as_ref() == Some(w));
@@ -542,12 +725,32 @@ impl PearWm {
                 let keyboard = self.seat.get_keyboard().unwrap();
                 let serial = SERIAL_COUNTER.next_serial();
                 let state = event.state();
+                if event.button_code() == BTN_LEFT {
+                    self.left_down = state == ButtonState::Pressed;
+                }
 
                 // Clicks on the bar or Dock go to them untouched: no window focus change.
                 let loc = pointer.current_location();
                 let on_panel = self.layer_surface_under(loc, &[Layer::Overlay, Layer::Top]).is_some()
                     || (self.layer_surface_under(loc, &[Layer::Bottom]).is_some()
                         && self.space.element_under(loc).is_none());
+
+                // The edges and corners of a window: drag to resize.
+                if state == ButtonState::Pressed && event.button_code() == BTN_LEFT && !pointer.is_grabbed() && !on_panel {
+                    if let Some((window, edges)) = self.resize_edges_at(loc) {
+                        self.space.raise_element(&window, true);
+                        if let Some(top) = window.toplevel() {
+                            keyboard.set_focus(self, Some(top.wl_surface().clone()), serial);
+                        }
+                        let kind = GrabKind::Resize {
+                            initial_size: window.client_geometry().size,
+                            initial_location: self.space.element_location(&window).unwrap_or_default(),
+                            edges,
+                        };
+                        self.begin_grab(window, kind, BTN_LEFT, serial);
+                        return;
+                    }
+                }
 
                 // Title bar of a window: traffic lights, drag to move, double-click to zoom.
                 if state == ButtonState::Pressed && event.button_code() == BTN_LEFT && !pointer.is_grabbed() && !on_panel {
@@ -579,7 +782,11 @@ impl PearWm {
                                     .space
                                     .element_location(&window)
                                     .map(|initial_location| GrabKind::Move { initial_location }),
-                                BTN_RIGHT => Some(GrabKind::Resize { initial_size: window.client_geometry().size }),
+                                BTN_RIGHT => Some(GrabKind::Resize {
+                                    initial_size: window.client_geometry().size,
+                                    initial_location: self.space.element_location(&window).unwrap_or_default(),
+                                    edges: (false, true, false, true),
+                                }),
                                 _ => None,
                             };
                             if let Some(kind) = kind {

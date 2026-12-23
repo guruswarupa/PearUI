@@ -199,13 +199,24 @@ impl XdgShellHandler for PearWm {
         surface: ToplevelSurface,
         _seat: wl_seat::WlSeat,
         serial: Serial,
-        _edges: xdg_toplevel::ResizeEdge,
+        edges: xdg_toplevel::ResizeEdge,
     ) {
-        // Every edge resizes from the bottom-right for now; edge-aware resizing comes later.
+        use xdg_toplevel::ResizeEdge as E;
+        let edges = match edges {
+            E::Left => (true, false, false, false),
+            E::Right => (false, true, false, false),
+            E::Top => (false, false, true, false),
+            E::Bottom => (false, false, false, true),
+            E::TopLeft => (true, false, true, false),
+            E::TopRight => (false, true, true, false),
+            E::BottomLeft => (true, false, false, true),
+            _ => (false, true, false, true),
+        };
         let Some(window) = self.window_for(surface.wl_surface()) else { return };
         if self.seat.get_pointer().is_some_and(|p| p.has_grab(serial)) {
             let initial_size = window.client_geometry().size;
-            self.begin_grab(window, GrabKind::Resize { initial_size }, BTN_LEFT, serial);
+            let initial_location = self.space.element_location(&window).unwrap_or_default();
+            self.begin_grab(window, GrabKind::Resize { initial_size, initial_location, edges }, BTN_LEFT, serial);
         }
     }
 }

@@ -40,6 +40,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::process::Command::new(cmd).spawn()?;
     }
 
+    // Logged in at boot (PearUI's login screen is the lock screen): start locked, the desktop stays hidden until it is up.
+    if std::env::var_os("PEARUI_START_LOCKED").is_some_and(|v| !v.is_empty() && v != "0") {
+        state.lock_screen();
+    }
+
     event_loop.run(None, &mut state, |_| {})?;
     Ok(())
 }

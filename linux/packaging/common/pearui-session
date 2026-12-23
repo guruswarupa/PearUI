@@ -4,6 +4,9 @@
 # display backend of its own.) Set PEARUI_SOFTWARE_RENDERING=1 in ~/.config/pear/session.env for machines without a GPU
 # driver (a virtual machine, say).
 
+# No text on the console between the login screen and the desktop: black on black until the compositor draws.
+TERM=linux setterm --foreground black --background black --cursor off --clear all >/dev/tty1 </dev/tty1 2>/dev/null || true
+
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=PearUI XDG_SESSION_DESKTOP=PearUI
 export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland MOZ_ENABLE_WAYLAND=1
 export XCURSOR_THEME="${XCURSOR_THEME:-Adwaita}" XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
