@@ -4,7 +4,7 @@
 //!
 //! The list is `~/.config/pear/widgets` (see `pear_core::widgets`); it is watched, so Settings changes show at once.
 
-use std::{cell::{Cell, RefCell}, rc::Rc, time::Duration};
+use std::{cell::{Cell, RefCell}, rc::Rc, time::{Duration, Instant}};
 
 use gtk4::{self as gtk, gdk, gio, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
@@ -20,6 +20,8 @@ window.widget { background: transparent; font-family: 'Inter', 'Noto Sans', 'Seg
 .wd-accent { color: @pear_accent; font-weight: 700; font-size: 13px; }
 .wd-day { font-size: 11px; opacity: 0.85; min-width: 22px; }
 .wd-day.dim { opacity: 0.4; }
+.wd-pad-tight { padding: 12px 8px; }
+.wd-day.tight { min-width: 20px; font-size: 10.5px; }
 .wd-day.today { background: @pear_accent; color: white; border-radius: 11px; font-weight: 700; opacity: 1; }
 popover.wd-menu > contents { background: @pear_popup_bg; border: 1px solid @pear_popup_border; border-radius: 8px; padding: 4px; }
 popover.wd-menu button.menu-item { background: none; border: none; box-shadow: none; border-radius: 4px; padding: 3px 12px; min-height: 0; color: @pear_text; }
@@ -148,7 +150,7 @@ fn days_in_month(year: i32, month: i32) -> i32 {
 
 fn calendar(medium: bool) -> Content {
     let root = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    root.add_css_class("wd-pad");
+    root.add_css_class(if medium { "wd-pad" } else { "wd-pad-tight" });
     let month = label("", "wd-accent");
     let grid = gtk::Grid::new();
     grid.set_column_spacing(2);
@@ -181,6 +183,9 @@ fn calendar(medium: bool) -> Content {
             let l = gtk::Label::new(Some(d));
             l.add_css_class("wd-day");
             l.add_css_class("dim");
+            if !medium {
+                l.add_css_class("tight");
+            }
             grid.attach(&l, i as i32, 0, 1, 1);
         }
         let first = glib::DateTime::from_local(dt.year(), dt.month(), 1, 0, 0, 0.0).map(|f| f.day_of_week() % 7).unwrap_or(0);
@@ -188,6 +193,9 @@ fn calendar(medium: bool) -> Content {
             let slot = first + day - 1;
             let l = gtk::Label::new(Some(&day.to_string()));
             l.add_css_class("wd-day");
+            if !medium {
+                l.add_css_class("tight");
+            }
             if day == dt.day_of_month() {
                 l.add_css_class("today");
             }
@@ -375,7 +383,7 @@ fn storage(_medium: bool) -> Content {
     let update: Rc<dyn Fn()> = Rc::new(move || {
         let (used, free, total) = disk();
         big.set_text(&gb(free));
-        sub.set_text(&format!("free of {} ({:.0}% used)", gb(total), used * 100.0));
+        sub.set_text(&format!("free of {}", gb(total)));
         level.set(used);
         b.queue_draw();
     });
@@ -407,8 +415,389 @@ fn uptime(_medium: bool) -> Content {
     Content { root: root.upcast(), update, seconds: 30 }
 }
 
+fn year(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, big, sub) = (label("YEAR", "wd-label"), label("", "wd-big"), label("", "wd-sub"));
+    sub.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    sub.set_max_width_chars(22);
+    let level = Rc::new(Cell::new(0.0));
+    let b = bar(level.clone());
+    for w in [title.upcast_ref::<gtk::Widget>(), big.upcast_ref(), b.upcast_ref(), sub.upcast_ref()] {
+        root.append(w);
+    }
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let dt = now();
+        let total = if days_in_month(dt.year(), 2) == 29 { 366.0 } else { 365.0 };
+        let day = dt.day_of_year() as f64;
+        big.set_text(&format!("{:.0}%", day / total * 100.0));
+        level.set(day / total);
+        sub.set_text(&format!("{:.0} days left in {}", total - day, dt.year()));
+        b.queue_draw();
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 300 }
+}
+
+fn net_bytes() -> (f64, f64) {
+    let (mut rx, mut tx) = (0.0, 0.0);
+    for line in std::fs::read_to_string("/proc/net/dev").unwrap_or_default().lines().skip(2) {
+        let Some((iface, rest)) = line.split_once(':') else { continue };
+        if iface.trim() == "lo" {
+            continue;
+        }
+        let f: Vec<f64> = rest.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+        if f.len() >= 9 {
+            rx += f[0];
+            tx += f[8];
+        }
+    }
+    (rx, tx)
+}
+
+fn rate(bytes_per_second: f64) -> String {
+    if bytes_per_second >= 1e6 { format!("{:.1} MB/s", bytes_per_second / 1e6) } else { format!("{:.0} KB/s", bytes_per_second / 1e3) }
+}
+
+fn network(_medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (title, down, up) = (label("NETWORK", "wd-label"), label("", "wd-mid"), label("", "wd-mid"));
+    let (dsub, usub) = (label("Download", "wd-sub"), label("Upload", "wd-sub"));
+    for w in [title.upcast_ref::<gtk::Widget>(), down.upcast_ref(), dsub.upcast_ref(), up.upcast_ref(), usub.upcast_ref()] {
+        root.append(w);
+    }
+    let last = Cell::new((net_bytes(), Instant::now()));
+    let update: Rc<dyn Fn()> = Rc::new(move || {
+        let ((rx0, tx0), at) = last.get();
+        let (rx, tx) = net_bytes();
+        let dt = at.elapsed().as_secs_f64().max(0.2);
+        down.set_text(&rate((rx - rx0).max(0.0) / dt));
+        up.set_text(&rate((tx - tx0).max(0.0) / dt));
+        last.set(((rx, tx), Instant::now()));
+    });
+    update();
+    Content { root: root.upcast(), update, seconds: 2 }
+}
+
+thread_local! {
+    /// The last result, shared by every Speed Test widget: (download Mbps, upload Mbps, delay ms, when).
+    static SPEED: RefCell<Option<(f64, f64, f64, glib::DateTime)>> = const { RefCell::new(None) };
+    static SPEED_RUNNING: Cell<bool> = const { Cell::new(false) };
+}
+
+fn mbps(v: f64) -> String {
+    if v >= 100.0 { format!("{v:.0}") } else { format!("{v:.1}") }
+}
+
+fn curl_number(args: &[&str], stdin_zeros: Option<usize>) -> Option<f64> {
+    let script = match stdin_zeros {
+        Some(n) => format!("head -c {n} /dev/zero | curl {}", args.join(" ")),
+        None => format!("curl {}", args.join(" ")),
+    };
+    let out = std::process::Command::new("sh").args(["-c", &script]).output().ok()?;
+    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+}
+
+/// An internet speed test you start by clicking the widget: delay, download and upload speed against Cloudflare's public
+/// speed test server (speed.cloudflare.com). It only talks to the internet when you click it; the last result stays until
+/// PearUI closes.
+fn speed_test(medium: bool) -> Content {
+    let size = if medium { 34 } else { 26 };
+    let root = gtk::Overlay::new();
+    let title = label("SPEED TEST", "wd-label");
+    title.set_halign(gtk::Align::Start);
+    title.set_valign(gtk::Align::Start);
+    let ping = label("", "wd-label");
+    ping.set_halign(gtk::Align::End);
+    ping.set_valign(gtk::Align::Start);
+    let metric = |arrow: &str| {
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        line.set_valign(gtk::Align::Baseline);
+        let a = label(arrow, "wd-accent");
+        let value = gtk::Label::new(Some("--"));
+        value.set_xalign(0.0);
+        let unit = label("Mbps", "wd-sub");
+        value.add_css_class(if medium { "wd-big" } else { "wd-mid" });
+        let _ = size;
+        line.append(&a);
+        line.append(&value);
+        line.append(&unit);
+        (line, value, unit)
+    };
+    let (down_line, down, down_unit) = metric("\u{2193}");
+    let (up_line, up, up_unit) = metric("\u{2191}");
+    let hint = label("Click to start a speed test", "wd-sub");
+    hint.set_wrap(true);
+    let stack = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    stack.set_valign(gtk::Align::End);
+    stack.set_halign(gtk::Align::Fill);
+    stack.append(&down_line);
+    stack.append(&up_line);
+    stack.append(&hint);
+    let base = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    base.add_css_class("wd-pad");
+    base.set_vexpand(true);
+    base.append(&stack);
+    stack.set_vexpand(true);
+    root.set_child(Some(&base));
+    root.add_overlay(&title);
+    root.add_overlay(&ping);
+    title.set_margin_start(16);
+    title.set_margin_top(14);
+    ping.set_margin_end(16);
+    ping.set_margin_top(14);
+
+    let show = {
+        let (down, up, down_unit, up_unit, ping, hint) = (down.clone(), up.clone(), down_unit.clone(), up_unit.clone(), ping.clone(), hint.clone());
+        Rc::new(move |status: &str| {
+            SPEED.with(|r| match &*r.borrow() {
+                Some((d, u, p, at)) => {
+                    down.set_text(&mbps(*d));
+                    up.set_text(&mbps(*u));
+                    down_unit.set_visible(true);
+                    up_unit.set_visible(true);
+                    ping.set_text(&format!("{p:.0} ms"));
+                    hint.set_text(if !status.is_empty() { status.to_string() } else if medium { format!("Tested {}. Click to test again", fmt(at, "%H:%M")) } else { "Click to test again".into() }.as_str());
+                }
+                None => {
+                    down.set_text("--");
+                    up.set_text("--");
+                    down_unit.set_visible(false);
+                    up_unit.set_visible(false);
+                    ping.set_text("");
+                    hint.set_text(if status.is_empty() { "Click to start a speed test" } else { status });
+                }
+            });
+        })
+    };
+    show("");
+
+    let click = gtk::GestureClick::new();
+    {
+        let (show, down, up, hint) = (show.clone(), down.clone(), up.clone(), hint.clone());
+        click.connect_released(move |_, _, _, _| {
+            if SPEED_RUNNING.with(|r| r.replace(true)) {
+                return;
+            }
+            let (show, down, up, hint) = (show.clone(), down.clone(), up.clone(), hint.clone());
+            glib::spawn_future_local(async move {
+                hint.set_text("Measuring delay\u{2026}");
+                let ping = gio::spawn_blocking(|| {
+                    let mut times = Vec::new();
+                    for i in 0..4 {
+                        if let Some(t) = curl_number(&["-s", "-o", "/dev/null", "--max-time", "8", "-w", "%{time_connect}", "'https://speed.cloudflare.com/__down?bytes=0'"], None) {
+                            if i > 0 {
+                                times.push(t * 1000.0);
+                            }
+                        }
+                    }
+                    times.into_iter().fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.min(t))))
+                })
+                .await
+                .ok()
+                .flatten();
+                let Some(ping) = ping else {
+                    SPEED_RUNNING.with(|r| r.set(false));
+                    show("Test failed. Click to retry");
+                    return;
+                };
+                hint.set_text("Testing download\u{2026}");
+                down.set_text("\u{2026}");
+                let d = gio::spawn_blocking(|| curl_number(&["-s", "-o", "/dev/null", "--max-time", "8", "-w", "%{speed_download}", "'https://speed.cloudflare.com/__down?bytes=25000000'"], None)).await.ok().flatten();
+                let Some(d) = d.filter(|d| *d > 0.0) else {
+                    SPEED_RUNNING.with(|r| r.set(false));
+                    show("Test failed. Click to retry");
+                    return;
+                };
+                down.set_text(&mbps(d * 8.0 / 1e6));
+                hint.set_text("Testing upload\u{2026}");
+                up.set_text("\u{2026}");
+                let u = gio::spawn_blocking(|| curl_number(&["-s", "-o", "/dev/null", "--max-time", "10", "-X", "POST", "-H", "'Content-Type: application/octet-stream'", "--data-binary", "@-", "-w", "%{speed_upload}", "'https://speed.cloudflare.com/__up'"], Some(8_000_000))).await.ok().flatten();
+                let Some(u) = u.filter(|u| *u > 0.0) else {
+                    SPEED_RUNNING.with(|r| r.set(false));
+                    show("Test failed. Click to retry");
+                    return;
+                };
+                SPEED.with(|r| *r.borrow_mut() = glib::DateTime::now_local().ok().map(|at| (d * 8.0 / 1e6, u * 8.0 / 1e6, ping, at)));
+                SPEED_RUNNING.with(|r| r.set(false));
+                show("");
+            });
+        });
+    }
+    root.add_controller(click);
+    let update: Rc<dyn Fn()> = {
+        let show = show.clone();
+        Rc::new(move || {
+            if !SPEED_RUNNING.with(Cell::get) {
+                show("");
+            }
+        })
+    };
+    Content { root: root.upcast(), update, seconds: 60 }
+}
+
+/// The Weather widget: the city from Settings, the forecast from Open-Meteo (open-meteo.com, no account or key). Only the city
+/// name goes to the geocoding service, then the coordinates it gave back go to the forecast service; every 20 minutes at most.
+fn weather(medium: bool) -> Content {
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    root.add_css_class("wd-pad");
+    root.set_valign(gtk::Align::Center);
+    let (place, big, sub) = (label("WEATHER", "wd-label"), label("\u{2026}", "wd-big"), label("", "wd-sub"));
+    sub.set_wrap(true);
+    let days = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+    for w in [place.upcast_ref::<gtk::Widget>(), big.upcast_ref(), sub.upcast_ref()] {
+        root.append(w);
+    }
+    if medium {
+        root.append(&days);
+    }
+    let last: Rc<Cell<Option<Instant>>> = Rc::new(Cell::new(None));
+    let busy = Rc::new(Cell::new(false));
+    let update: Rc<dyn Fn()> = {
+        let (place, big, sub, days, last, busy) = (place.clone(), big.clone(), sub.clone(), days.clone(), last.clone(), busy.clone());
+        Rc::new(move || {
+            let config = pear_core::Config::load();
+            let city = config.weather_city.trim().to_string();
+            if city.is_empty() {
+                place.set_text("WEATHER");
+                big.set_text("\u{2014}");
+                sub.set_text("Set a city in Settings, Desktop & Stage.");
+                return;
+            }
+            if busy.get() || last.get().is_some_and(|t| t.elapsed() < Duration::from_secs(20 * 60) && sub.text().len() > 0 && !sub.text().starts_with("Set a city")) {
+                return;
+            }
+            busy.set(true);
+            let fahrenheit = match config.weather_units.as_str() {
+                "Metric" => false,
+                "Imperial" => true,
+                _ => std::env::var("LANG").unwrap_or_default().starts_with("en_US"),
+            };
+            let (place, big, sub, days, last, busy) = (place.clone(), big.clone(), sub.clone(), days.clone(), last.clone(), busy.clone());
+            glib::spawn_future_local(async move {
+                let report = gio::spawn_blocking(move || fetch_weather(&city, fahrenheit)).await.ok().flatten();
+                busy.set(false);
+                match report {
+                    Some(r) => {
+                        last.set(Some(Instant::now()));
+                        place.set_text(&r.place.to_uppercase());
+                        big.set_text(&format!("{} {:.0}\u{00B0}", weather_symbol(r.code, r.day), r.temp));
+                        sub.set_text(&format!("{}  H:{:.0}\u{00B0} L:{:.0}\u{00B0}", weather_text(r.code), r.high, r.low));
+                        while let Some(c) = days.first_child() {
+                            days.remove(&c);
+                        }
+                        for (name, code, high, low) in r.next {
+                            let col = gtk::Box::new(gtk::Orientation::Vertical, 1);
+                            col.append(&label(&name, "wd-sub"));
+                            col.append(&label(&weather_symbol(code, true).to_string(), "wd-mid"));
+                            col.append(&label(&format!("{high:.0}\u{00B0} {low:.0}\u{00B0}"), "wd-sub"));
+                            days.append(&col);
+                        }
+                    }
+                    None => sub.set_text("The weather could not be loaded."),
+                }
+            });
+        })
+    };
+    // a click refreshes it
+    let click = gtk::GestureClick::new();
+    {
+        let (update, last) = (update.clone(), last.clone());
+        click.connect_released(move |_, _, _, _| {
+            last.set(None);
+            update();
+        });
+    }
+    root.add_controller(click);
+    update();
+    Content { root: root.upcast(), update, seconds: 30 }
+}
+
+struct Report {
+    place: String,
+    temp: f64,
+    code: i64,
+    day: bool,
+    high: f64,
+    low: f64,
+    next: Vec<(String, i64, f64, f64)>,
+}
+
+fn curl_json(url: &str) -> Option<serde_json::Value> {
+    let out = std::process::Command::new("curl").args(["-s", "--max-time", "15", "-A", "PearUI", url]).output().ok()?;
+    serde_json::from_slice(&out.stdout).ok()
+}
+
+fn fetch_weather(city: &str, fahrenheit: bool) -> Option<Report> {
+    let encoded: String = city.bytes().map(|b| if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.' { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let geo = curl_json(&format!("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name={encoded}"))?;
+    let first = geo.get("results")?.get(0)?;
+    let (name, lat, lon) = (first.get("name")?.as_str()?.to_string(), first.get("latitude")?.as_f64()?, first.get("longitude")?.as_f64()?);
+    let unit = if fahrenheit { "fahrenheit" } else { "celsius" };
+    let f = curl_json(&format!(
+        "https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=4&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit={unit}&latitude={lat:.4}&longitude={lon:.4}"
+    ))?;
+    let cur = f.get("current")?;
+    let daily = f.get("daily")?;
+    let times = daily.get("time")?.as_array()?;
+    let (codes, highs, lows) = (daily.get("weather_code")?.as_array()?, daily.get("temperature_2m_max")?.as_array()?, daily.get("temperature_2m_min")?.as_array()?);
+    let mut next = Vec::new();
+    for i in 1..times.len().min(4) {
+        let date = times[i].as_str().unwrap_or("");
+        let weekday = glib::DateTime::from_iso8601(&format!("{date}T12:00:00Z"), None).ok().map(|d| fmt(&d, "%a")).unwrap_or_default();
+        next.push((weekday, codes[i].as_i64().unwrap_or(3), highs[i].as_f64().unwrap_or(0.0), lows[i].as_f64().unwrap_or(0.0)));
+    }
+    Some(Report {
+        place: name,
+        temp: cur.get("temperature_2m")?.as_f64()?,
+        code: cur.get("weather_code")?.as_i64()?,
+        day: cur.get("is_day").and_then(|v| v.as_i64()).unwrap_or(1) == 1,
+        high: highs.first()?.as_f64()?,
+        low: lows.first()?.as_f64()?,
+        next,
+    })
+}
+
+fn weather_symbol(code: i64, day: bool) -> char {
+    match code {
+        0 => if day { '\u{2600}' } else { '\u{263E}' },
+        1 | 2 => '\u{26C5}',
+        3 => '\u{2601}',
+        45 | 48 => '\u{1F32B}',
+        51..=57 => '\u{1F326}',
+        61..=67 | 80..=82 => '\u{1F327}',
+        71..=77 | 85 | 86 => '\u{2744}',
+        95..=99 => '\u{26C8}',
+        _ => '\u{2601}',
+    }
+}
+
+fn weather_text(code: i64) -> &'static str {
+    match code {
+        0 => "Clear",
+        1 => "Mostly clear",
+        2 => "Partly cloudy",
+        3 => "Overcast",
+        45 | 48 => "Fog",
+        51..=57 => "Drizzle",
+        61..=67 => "Rain",
+        71..=77 => "Snow",
+        80..=82 => "Showers",
+        85 | 86 => "Snow showers",
+        95..=99 => "Thunderstorm",
+        _ => "Cloudy",
+    }
+}
+
 fn content_for(kind: &str, medium: bool) -> Content {
     match kind {
+        "Weather" => weather(medium),
+        "Year" => year(medium),
+        "Network" => network(medium),
+        "SpeedTest" => speed_test(medium),
         "Calendar" => calendar(medium),
         "Date" => date(medium),
         "Battery" => battery(medium),
@@ -421,21 +810,26 @@ fn content_for(kind: &str, medium: bool) -> Content {
 
 // ---------------------------------------------------------------- the host
 
+/// All the widgets live in ONE window that covers the screen (on the layer between the wallpaper and the windows) and only
+/// the cards take the pointer, so dragging is smooth: the pointer position is the same in every event, whatever the card does.
 struct Live {
     p: Placement,
-    window: gtk::ApplicationWindow,
+    card: gtk::Widget,
     update: Rc<dyn Fn()>,
     seconds: u32,
-    /// Where the pointer pressed and the margins then, while it is being dragged.
-    drag: Cell<Option<(f64, f64)>>,
+    /// Where the card is in the window (kept here: it is also what the pointer is tested against).
+    pos: Cell<(f64, f64)>,
 }
 
 struct Host {
-    app: gtk::Application,
+    window: gtk::ApplicationWindow,
+    fixed: gtk::Fixed,
     live: RefCell<Vec<Rc<Live>>>,
     enabled: Cell<bool>,
     seen: RefCell<String>,
     tick: Cell<u32>,
+    /// The card being dragged, where it was when the press began, and whether the pointer has really moved.
+    drag: RefCell<Option<(Rc<Live>, (f64, f64), bool)>>,
 }
 
 fn screen() -> (f64, f64) {
@@ -476,16 +870,47 @@ impl Host {
         ((p.x * sw).clamp(0.0, (sw - w as f64).max(0.0)), (p.y * sh).clamp(28.0, (sh - h as f64).max(28.0)))
     }
 
+    fn rect_of(l: &Live) -> (f64, f64, f64, f64) {
+        let (x, y) = Self::pixel_pos(&l.p);
+        let (w, h) = widgets::size_of(&l.p.size);
+        (x, y, w as f64, h as f64)
+    }
+
+    /// Only the cards take the pointer: everywhere else it goes on through to what is behind the widgets.
+    fn update_input_region(&self) {
+        let Some(surface) = self.window.surface() else { return };
+        let region = gtk::cairo::Region::create();
+        for l in self.live.borrow().iter() {
+            let (x, y) = l.pos.get();
+            let (w, h) = widgets::size_of(&l.p.size);
+            let _ = region.union_rectangle(&gtk::cairo::RectangleInt::new(x as i32, y as i32, w, h));
+        }
+        surface.set_input_region(&region);
+    }
+
     fn save(&self) {
-        let items: Vec<Placement> = self.live.borrow().iter().map(|l| l.p.clone()).collect();
+        let (sw, sh) = screen();
+        let items: Vec<Placement> = self
+            .live
+            .borrow()
+            .iter()
+            .map(|l| {
+                let (x, y) = l.pos.get();
+                let mut p = l.p.clone();
+                p.x = x / sw;
+                p.y = y / sh;
+                p
+            })
+            .collect();
         widgets::save(&items);
         *self.seen.borrow_mut() = widgets::to_text(&items);
     }
 
     fn close_all(&self) {
         for l in self.live.borrow_mut().drain(..) {
-            l.window.close();
+            self.fixed.remove(&l.card);
         }
+        self.window.set_visible(false);
     }
 
     /// Makes what is on the screen match the list (and Settings' switch).
@@ -494,17 +919,20 @@ impl Host {
             self.close_all();
             return;
         }
+        if self.drag.borrow().as_ref().is_some_and(|d| d.2) {
+            return; // being dragged: the list is saved when it is let go
+        }
         let wanted = widgets::load();
         let text = widgets::to_text(&wanted);
         if *self.seen.borrow() == text && !self.live.borrow().is_empty() {
             return;
         }
         *self.seen.borrow_mut() = text;
-        // gone from the list
+        // gone or changed (another size): out
         self.live.borrow_mut().retain(|l| {
             let keep = wanted.iter().any(|w| w.id == l.p.id && w.kind == l.p.kind && w.size == l.p.size);
             if !keep {
-                l.window.close();
+                self.fixed.remove(&l.card);
             }
             keep
         });
@@ -512,20 +940,16 @@ impl Host {
         for mut p in wanted {
             let existing = self.live.borrow().iter().find(|l| l.p.id == p.id).cloned();
             if let Some(l) = existing {
-                if !l.drag.get().is_some() && (l.p.x != p.x || l.p.y != p.y) {
+                if l.p.x != p.x || l.p.y != p.y {
                     let (x, y) = Self::pixel_pos(&p);
-                    l.window.set_margin(Edge::Left, x as i32);
-                    l.window.set_margin(Edge::Top, y as i32);
+                    self.fixed.move_(&l.card, x, y);
+                    l.pos.set((x, y));
                 }
                 continue;
             }
             // a new widget: the first free spot
             if p.x < 0.0 || p.y < 0.0 {
-                let taken: Vec<(f64, f64, f64, f64)> = self.live.borrow().iter().map(|l| {
-                    let (x, y) = Self::pixel_pos(&l.p);
-                    let (w, h) = widgets::size_of(&l.p.size);
-                    (x, y, w as f64, h as f64)
-                }).collect();
+                let taken: Vec<(f64, f64, f64, f64)> = self.live.borrow().iter().map(|l| Self::rect_of(l)).collect();
                 let (x, y) = free_spot(widgets::size_of(&p.size), &taken);
                 let (sw, sh) = screen();
                 p.x = x / sw;
@@ -538,73 +962,35 @@ impl Host {
         if changed {
             self.save();
         }
+        self.window.set_visible(!self.live.borrow().is_empty());
+        self.update_input_region();
     }
 
     fn open(self: &Rc<Self>, p: Placement) -> Rc<Live> {
         let (w, h) = widgets::size_of(&p.size);
         let (x, y) = Self::pixel_pos(&p);
-        let window = gtk::ApplicationWindow::new(&self.app);
-        window.add_css_class("widget");
-        window.init_layer_shell();
-        window.set_namespace(Some("pear-widget"));
-        window.set_layer(Layer::Bottom);
-        window.set_anchor(Edge::Top, true);
-        window.set_anchor(Edge::Left, true);
-        window.set_margin(Edge::Left, x as i32);
-        window.set_margin(Edge::Top, y as i32);
-        window.set_exclusive_zone(-1);
-        window.set_keyboard_mode(KeyboardMode::None);
-        window.set_default_size(w, h);
-
         let content = content_for(&p.kind, p.size == "Medium");
-        content.root.set_size_request(w, h);
+        // Every widget is exactly the standard size of its kind: the content is clipped to it and never makes the card bigger.
+        let frame = gtk::ScrolledWindow::new();
+        frame.set_policy(gtk::PolicyType::External, gtk::PolicyType::External);
+        frame.set_propagate_natural_width(false);
+        frame.set_propagate_natural_height(false);
+        frame.set_size_request(w, h);
+        frame.set_child(Some(&content.root));
+        let no_scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+        no_scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
+        no_scroll.connect_scroll(|_, _, _| glib::Propagation::Stop);
+        frame.add_controller(no_scroll);
         let glass = gtk::Overlay::new();
         glass.set_child(Some(&pear_ui::frost_area(22.0)));
-        glass.add_overlay(&content.root);
-        glass.set_measure_overlay(&content.root, true);
+        glass.add_overlay(&frame);
+        glass.set_measure_overlay(&frame, true);
         glass.set_size_request(w, h);
-        window.set_child(Some(&glass));
+        glass.set_halign(gtk::Align::Start);
+        glass.set_valign(gtk::Align::Start);
+        self.fixed.put(&glass, x, y);
 
-        let live = Rc::new(Live { p, window: window.clone(), update: content.update, seconds: content.seconds, drag: Cell::new(None) });
-
-        // drag to move
-        let drag = gtk::GestureDrag::new();
-        drag.set_button(1);
-        {
-            let l = Rc::clone(&live);
-            drag.connect_drag_begin(move |_, _, _| {
-                l.drag.set(Some((l.window.margin(Edge::Left) as f64, l.window.margin(Edge::Top) as f64)));
-            });
-            let l = Rc::clone(&live);
-            drag.connect_drag_update(move |_, dx, dy| {
-                if let Some((sx, sy)) = l.drag.get() {
-                    let (sw, sh) = screen();
-                    let (w, h) = widgets::size_of(&l.p.size);
-                    l.window.set_margin(Edge::Left, (sx + dx).clamp(0.0, sw - w as f64) as i32);
-                    l.window.set_margin(Edge::Top, (sy + dy).clamp(28.0, sh - h as f64) as i32);
-                }
-            });
-            let (l, host) = (Rc::clone(&live), Rc::clone(self));
-            drag.connect_drag_end(move |_, _, _| {
-                l.drag.set(None);
-                let (sw, sh) = screen();
-                let (x, y) = (snap(l.window.margin(Edge::Left) as f64), snap(l.window.margin(Edge::Top) as f64));
-                l.window.set_margin(Edge::Left, x as i32);
-                l.window.set_margin(Edge::Top, y as i32);
-                // the list is saved with this widget's new place
-                let mut items: Vec<Placement> = host.live.borrow().iter().map(|o| o.p.clone()).collect();
-                for it in items.iter_mut().filter(|it| it.id == l.p.id) {
-                    it.x = x / sw;
-                    it.y = y / sh;
-                }
-                widgets::save(&items);
-                *host.seen.borrow_mut() = widgets::to_text(&items);
-                if let Some(me) = host.live.borrow_mut().iter_mut().find(|o| o.p.id == l.p.id) {
-                    let _ = me;
-                }
-            });
-        }
-        window.child().unwrap().add_controller(drag);
+        let live = Rc::new(Live { p, card: glass.clone().upcast(), update: content.update, seconds: content.seconds, pos: Cell::new((x, y)) });
 
         // right-click: size, remove
         let click = gtk::GestureClick::new();
@@ -615,13 +1001,14 @@ impl Host {
                 let popover = gtk::Popover::new();
                 popover.add_css_class("wd-menu");
                 popover.set_has_arrow(false);
-                popover.set_parent(&l.window.child().unwrap());
+                popover.set_parent(&l.card);
                 popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
                 let menu = gtk::Box::new(gtk::Orientation::Vertical, 0);
                 let mut rows: Vec<(&str, Box<dyn Fn()>)> = Vec::new();
                 for size in ["Small", "Medium"] {
                     let (id, host) = (l.p.id.clone(), Rc::clone(&host));
                     rows.push((size, Box::new(move || {
+                        host.save();
                         let mut items = widgets::load();
                         if let Some(it) = items.iter_mut().find(|i| i.id == id) {
                             it.size = size.to_string();
@@ -630,11 +1017,13 @@ impl Host {
                         host.sync();
                     })));
                 }
-                let id = l.p.id.clone();
+                let (id, host2) = (l.p.id.clone(), Rc::clone(&host));
                 rows.push(("Remove Widget", Box::new(move || {
+                    host2.save();
                     let mut items = widgets::load();
                     items.retain(|i| i.id != id);
                     widgets::save(&items);
+                    host2.sync();
                 })));
                 for (text, run) in rows {
                     let pop = popover.clone();
@@ -648,10 +1037,17 @@ impl Host {
                 g.set_state(gtk::EventSequenceState::Claimed);
             });
         }
-        window.child().unwrap().add_controller(click);
-
-        window.present();
+        glass.add_controller(click);
         live
+    }
+
+    /// The pointer pressed at (x, y) of the window: the card under it, if any, is what a drag would move.
+    fn card_at(&self, x: f64, y: f64) -> Option<Rc<Live>> {
+        self.live.borrow().iter().rev().find(|l| {
+            let (cx, cy) = l.pos.get();
+            let (w, h) = widgets::size_of(&l.p.size);
+            x >= cx && y >= cy && x < cx + w as f64 && y < cy + h as f64
+        }).cloned()
     }
 }
 
@@ -663,7 +1059,76 @@ fn main() -> glib::ExitCode {
         if !app.windows().is_empty() {
             return;
         }
-        let host = Rc::new(Host { app: app.clone(), live: RefCell::default(), enabled: Cell::new(false), seen: RefCell::default(), tick: Cell::new(0) });
+        let window = gtk::ApplicationWindow::new(app);
+        window.add_css_class("widget");
+        window.init_layer_shell();
+        window.set_namespace(Some("pear-widgets"));
+        window.set_layer(Layer::Bottom);
+        for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+            window.set_anchor(edge, true);
+        }
+        window.set_exclusive_zone(-1);
+        window.set_keyboard_mode(KeyboardMode::None);
+        let fixed = gtk::Fixed::new();
+        window.set_child(Some(&fixed));
+
+        let host = Rc::new(Host {
+            window: window.clone(),
+            fixed: fixed.clone(),
+            live: RefCell::default(),
+            enabled: Cell::new(false),
+            seen: RefCell::default(),
+            tick: Cell::new(0),
+            drag: RefCell::new(None),
+        });
+
+        // Drag to move: the gesture is on the window (whose coordinates never change), not on the card.
+        let drag = gtk::GestureDrag::new();
+        drag.set_button(1);
+        drag.set_propagation_phase(gtk::PropagationPhase::Capture);
+        {
+            let h = Rc::clone(&host);
+            drag.connect_drag_begin(move |_, x, y| {
+                *h.drag.borrow_mut() = h.card_at(x, y).map(|l| {
+                    let at = l.pos.get();
+                    (l, at, false)
+                });
+            });
+            let h = Rc::clone(&host);
+            drag.connect_drag_update(move |g, dx, dy| {
+                let mut state = h.drag.borrow_mut();
+                let Some((live, (sx, sy), moved)) = state.as_mut() else { return };
+                if !*moved && dx * dx + dy * dy < 25.0 {
+                    return; // still a click
+                }
+                if !*moved {
+                    *moved = true;
+                    g.set_state(gtk::EventSequenceState::Claimed); // the card's own clicks (Speed Test, Weather) stand down
+                }
+                let (sw, sh) = screen();
+                let (w, hgt) = widgets::size_of(&live.p.size);
+                let (x, y) = ((*sx + dx).clamp(0.0, sw - w as f64), (*sy + dy).clamp(28.0, sh - hgt as f64));
+                h.fixed.move_(&live.card, x, y);
+                live.pos.set((x, y));
+            });
+            let h = Rc::clone(&host);
+            drag.connect_drag_end(move |_, _, _| {
+                let finished = h.drag.borrow_mut().take();
+                if let Some((live, _, true)) = finished {
+                    let (x, y) = live.pos.get();
+                    h.fixed.move_(&live.card, snap(x), snap(y));
+                    live.pos.set((snap(x), snap(y)));
+                    h.save();
+                    h.update_input_region();
+                }
+            });
+        }
+        window.add_controller(drag);
+        {
+            let h = Rc::clone(&host);
+            window.connect_map(move |_| h.update_input_region());
+        }
+
         {
             let host = Rc::clone(&host);
             pear_ui::watch_config(move |config| {

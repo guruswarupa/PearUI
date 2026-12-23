@@ -422,6 +422,8 @@ fn desktop_page(shared: &Shared) -> gtk::Box {
         &card(vec![
             switch_row(shared, "Widgets", "Clock, calendar and other cards on the desktop, above the wallpaper. Drag one to move it; right-click it to resize or remove it.", |c| c.widgets_enabled, |c, v| c.widgets_enabled = v),
             widget_add_row(),
+            entry_row(shared, "Weather city", "The Weather widget shows this city. Only its name is sent, to open-meteo.com.", |c| c.weather_city.clone(), |c, v| c.weather_city = v),
+            choice_row(shared, "Temperature", "Auto uses the units of your region.", &["Auto", "Metric", "Imperial"], |c| c.weather_units.clone(), |c, v| c.weather_units = v),
         ]),
     );
     group(
@@ -1118,4 +1120,34 @@ fn add_shortcut_dialog(parent: &gtk::ApplicationWindow, list: &gtk::Box) {
 pub fn automatic_wallpaper_section(window: &gtk::ApplicationWindow) -> gtk::Box {
     let shared: Shared = Rc::new(RefCell::new(Config::load()));
     automatic_wallpaper_card(&shared, window)
+}
+
+fn entry_row(shared: &Shared, title: &str, subtitle: &str, get: fn(&Config) -> String, set: fn(&mut Config, String)) -> gtk::Box {
+    let entry = gtk::Entry::new();
+    entry.set_text(&get(&shared.borrow()));
+    entry.set_width_chars(18);
+    entry.set_placeholder_text(Some("City"));
+    let shared2 = shared.clone();
+    let shared = shared.clone();
+    entry.connect_activate(move |e| update(&shared, |c| set(c, e.text().trim().to_string())));
+    let focus = gtk::EventControllerFocus::new();
+    {
+        let entry = entry.clone();
+        focus.connect_leave(move |_| update(&shared2, |c| set(c, entry.text().trim().to_string())));
+    }
+    entry.add_controller(focus);
+    row(title, subtitle, Some(entry.upcast_ref()))
+}
+
+fn choice_row(shared: &Shared, title: &str, subtitle: &str, options: &'static [&'static str], get: fn(&Config) -> String, set: fn(&mut Config, String)) -> gtk::Box {
+    let drop = gtk::DropDown::new(Some(gtk::StringList::new(options)), gtk::Expression::NONE);
+    let current = get(&shared.borrow());
+    drop.set_selected(options.iter().position(|o| *o == current).unwrap_or(0) as u32);
+    let shared = shared.clone();
+    drop.connect_selected_notify(move |d| {
+        if let Some(v) = options.get(d.selected() as usize) {
+            update(&shared, |c| set(c, v.to_string()));
+        }
+    });
+    row(title, subtitle, Some(drop.upcast_ref()))
 }
