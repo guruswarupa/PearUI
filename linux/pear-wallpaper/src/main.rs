@@ -11,6 +11,31 @@ window.pear-wallpaper.fallback {
 window.pear-wallpaper { background-color: #1b2a4e; }
 ";
 
+/// The login screen runs as another user and cannot read your home folder, so the wallpaper is also left, scaled down,
+/// where it can (`pearui-boot-setup` makes the folder). Without the folder this does nothing.
+fn publish_for_login(path: Option<std::path::PathBuf>) {
+    let Some(name) = std::env::var("USER").ok().filter(|n| !n.is_empty()) else { return };
+    let dir = std::path::Path::new("/var/lib/pearui/login-wallpaper");
+    if !dir.is_dir() {
+        return;
+    }
+    let target = dir.join(format!("{name}.jpg"));
+    std::thread::spawn(move || match path {
+        Some(p) => {
+            if let Ok(pix) = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(p, 1920, 1200, true) {
+                let tmp = target.with_extension("tmp");
+                if pix.savev(&tmp, "jpeg", &[("quality", "88")]).is_ok() {
+                    let _ = std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o644));
+                    let _ = std::fs::rename(&tmp, &target);
+                }
+            }
+        }
+        None => {
+            let _ = std::fs::remove_file(&target);
+        }
+    });
+}
+
 fn build(app: &gtk::Application) {
     let window = gtk::ApplicationWindow::new(app);
     window.add_css_class("pear-wallpaper");
@@ -45,6 +70,7 @@ fn build(app: &gtk::Application) {
                     window.add_css_class("fallback");
                 }
             }
+            publish_for_login(wanted.clone());
             *shown.borrow_mut() = wanted;
         });
     }

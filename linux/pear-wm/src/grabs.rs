@@ -1,5 +1,6 @@
 //! Interactive window move / resize, driven by a pointer grab.
 
+const BTN_LEFT: u32 = 0x110;
 use smithay::{
     input::pointer::{
         AxisFrame, ButtonEvent, GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
@@ -16,8 +17,8 @@ const MIN_SIZE: (i32, i32) = (160, 90);
 
 pub enum GrabKind {
     Move { initial_location: Point<i32, Logical> },
-    /// Bottom-right resize: the window's top-left stays put.
-    Resize { initial_size: Size<i32, Logical> },
+    /// Resize from some edges: `edges` is (left, right, top, bottom). The edges not being dragged stay put.
+    Resize { initial_size: Size<i32, Logical>, initial_location: Point<i32, Logical>, edges: (bool, bool, bool, bool) },
 }
 
 pub struct WindowGrab {
@@ -37,19 +38,38 @@ impl PointerGrab<PearWm> for WindowGrab {
         event: &MotionEvent,
     ) {
         handle.motion(data, None, event);
+        // The button went up without the grab hearing of it (it was started from a panel's press): end it.
+        if self.button == BTN_LEFT && !data.left_down {
+            data.set_snap_preview(None, smithay::utils::Rectangle::default());
+            handle.unset_grab(self, data, event.serial, event.time, true);
+            return;
+        }
         let delta = event.location - self.start_data.location;
 
         match self.kind {
             GrabKind::Move { initial_location } => {
                 let loc = initial_location.to_f64() + delta;
                 data.space.map_element(self.window.clone(), loc.to_i32_round(), true);
+                // Near a screen edge or corner the window will snap there when let go: show where.
+                let from = smithay::utils::Rectangle::new(loc.to_i32_round(), smithay::desktop::space::SpaceElement::geometry(&self.window).size);
+                let zone = data.snap_zone_at(event.location);
+                data.set_snap_preview(zone, from);
             }
-            GrabKind::Resize { initial_size } => {
-                let w = (initial_size.w + delta.x as i32).max(MIN_SIZE.0);
-                let h = (initial_size.h + delta.y as i32).max(MIN_SIZE.1);
-                if let Some(top) = self.window.toplevel() {
-                    top.with_pending_state(|s| s.size = Some((w, h).into()));
-                    top.send_pending_configure();
+            GrabKind::Resize { initial_size, initial_location, edges: (left, right, top, bottom) } => {
+                let (dx, dy) = (delta.x as i32, delta.y as i32);
+                let w = (initial_size.w + if right { dx } else if left { -dx } else { 0 }).max(MIN_SIZE.0);
+                let h = (initial_size.h + if bottom { dy } else if top { -dy } else { 0 }).max(MIN_SIZE.1);
+                // Dragging the left or top edge also moves the window, so the opposite edge stays where it was.
+                if left || top {
+                    let loc = (
+                        if left { initial_location.x + (initial_size.w - w) } else { initial_location.x },
+                        if top { initial_location.y + (initial_size.h - h) } else { initial_location.y },
+                    );
+                    data.space.map_element(self.window.clone(), loc, false);
+                }
+                if let Some(top_level) = self.window.toplevel() {
+                    top_level.with_pending_state(|s| s.size = Some((w, h).into()));
+                    top_level.send_pending_configure();
                 }
             }
         }
@@ -68,6 +88,13 @@ impl PointerGrab<PearWm> for WindowGrab {
     fn button(&mut self, data: &mut PearWm, handle: &mut PointerInnerHandle<'_, PearWm>, event: &ButtonEvent) {
         handle.button(data, event);
         if !handle.current_pressed().contains(&self.button) {
+            // Let go while a snap area is showing: the window goes there.
+            if matches!(self.kind, GrabKind::Move { .. }) {
+                if let Some(rect) = data.snap_preview.take() {
+                    data.needs_redraw = true;
+                    data.place_rect(&self.window, rect, true);
+                }
+            }
             handle.unset_grab(self, data, event.serial, event.time, true);
         }
     }
@@ -109,5 +136,8 @@ impl PointerGrab<PearWm> for WindowGrab {
         &self.start_data
     }
 
-    fn unset(&mut self, _data: &mut PearWm) {}
+    fn unset(&mut self, data: &mut PearWm) {
+        let any = smithay::utils::Rectangle::new((0, 0).into(), (1, 1).into());
+        data.set_snap_preview(None, any);
+    }
 }

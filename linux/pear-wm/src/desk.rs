@@ -3,7 +3,10 @@
 
 use std::time::{Duration, Instant};
 
-use smithay::{reexports::wayland_server::Resource, utils::{IsAlive, Logical, Point, SERIAL_COUNTER}};
+use smithay::{
+    reexports::{wayland_protocols::xdg::shell::server::xdg_toplevel, wayland_server::Resource},
+    utils::{IsAlive, Logical, Point, SERIAL_COUNTER},
+};
 
 use crate::{element::WindowElement, state::PearWm};
 
@@ -68,7 +71,12 @@ impl PearWm {
 
     /// Fires the corner's action once the pointer has stayed there a moment (so a quick brush does nothing).
     pub fn hot_corner_tick(&mut self) {
+        if self.locked {
+            self.lock_tick();
+            return;
+        }
         self.stage_tick();
+        self.snap_flyout_tick();
         let Some((i, since, false)) = self.corner else { return };
         if since.elapsed() < DWELL {
             return;
@@ -83,6 +91,7 @@ impl PearWm {
             "Desktop" => self.run_binding(&crate::keys::Binding { ctrl: false, alt: false, shift: false, logo: false, sym: smithay::input::keyboard::Keysym::NoSymbol, action: "desktop".into(), arg: String::new() }),
             "Notification Center" => self.run_binding(&crate::keys::Binding { ctrl: false, alt: false, shift: false, logo: false, sym: smithay::input::keyboard::Keysym::NoSymbol, action: "notifications".into(), arg: String::new() }),
             "Control Center" => self.run_binding(&crate::keys::Binding { ctrl: false, alt: false, shift: false, logo: false, sym: smithay::input::keyboard::Keysym::NoSymbol, action: "controlcenter".into(), arg: String::new() }),
+            "Mission Control" => pear_core::spawn_sibling("pear-mission"),
             "Stage Manager" => {
                 let mut cfg = pear_core::Config::load();
                 cfg.stage_manager = !cfg.stage_manager;
@@ -191,4 +200,381 @@ impl PearWm {
     pub fn untuck(&mut self, id: u32) {
         self.tucked.remove(&id);
     }
+}
+
+// ---------------------------------------------------------------- resizing from the edges, and snapping
+
+use smithay::{desktop::space::SpaceElement, utils::Rectangle};
+
+/// How far outside a window's edge still counts as the edge for resizing, and how far inside.
+const GRIP_OUT: i32 = 6;
+const GRIP_IN: i32 = 3;
+/// How close to a screen edge the pointer must be to snap a dragged window, and how far along an edge a corner reaches.
+const SNAP_EDGE: f64 = 6.0;
+const SNAP_CORNER: f64 = 90.0;
+
+impl PearWm {
+    /// The window whose edge or corner is under `loc`, and which edges: (left, right, top, bottom).
+    pub fn resize_edges_at(&self, loc: Point<f64, Logical>) -> Option<(WindowElement, (bool, bool, bool, bool))> {
+        let area = self.zone_rect((0.0, 0.0, 1.0, 1.0));
+        for w in self.space.elements().rev() {
+            if !w.is_ssd() {
+                continue;
+            }
+            let Some(at) = self.space.element_location(w) else { continue };
+            let g = SpaceElement::geometry(w);
+            let rect = Rectangle::new(at + g.loc, g.size);
+            // Snapped windows can still be resized; only a maximized one (filling the area) cannot.
+            if w.restore_point().is_some() && rect.size.w >= area.size.w && rect.size.h >= area.size.h {
+                continue;
+            }
+            let (x, y) = (loc.x as i32, loc.y as i32);
+            let (rx, ry, rw, rh) = (rect.loc.x, rect.loc.y, rect.size.w, rect.size.h);
+            if x < rx - GRIP_OUT || x >= rx + rw + GRIP_OUT || y < ry - GRIP_OUT || y >= ry + rh + GRIP_OUT {
+                continue;
+            }
+            let left = x < rx + GRIP_IN;
+            let right = x >= rx + rw - GRIP_IN;
+            let top = y < ry + GRIP_IN;
+            let bottom = y >= ry + rh - GRIP_IN;
+            // The top edge must not fight the traffic lights: only the very top few pixels, and not over a light.
+            if left || right || top || bottom {
+                return Some((w.clone(), (left, right, top, bottom)));
+            }
+            // Inside the window: it is the one under the pointer.
+            return None;
+        }
+        None
+    }
+
+    /// The area a window dragged to `p` would snap to (left or right half, top: the whole area, corners: quarters).
+    pub fn snap_zone_at(&self, p: Point<f64, Logical>) -> Option<Rectangle<i32, Logical>> {
+        let output = self.space.outputs().next()?;
+        let geo = self.space.output_geometry(output)?;
+        let (w, h) = (geo.size.w as f64, geo.size.h as f64);
+        let left = p.x <= SNAP_EDGE;
+        let right = p.x >= w - 1.0 - SNAP_EDGE;
+        let top = p.y <= SNAP_EDGE;
+        let bottom = p.y >= h - 1.0 - SNAP_EDGE;
+        let fractions = if (left || p.x <= SNAP_CORNER) && top || (left && p.y <= SNAP_CORNER) {
+            (0.0, 0.0, 0.5, 0.5)
+        } else if (right || p.x >= w - SNAP_CORNER) && top || (right && p.y <= SNAP_CORNER) {
+            (0.5, 0.0, 0.5, 0.5)
+        } else if left && (bottom || p.y >= h - SNAP_CORNER) || (bottom && p.x <= SNAP_CORNER) {
+            (0.0, 0.5, 0.5, 0.5)
+        } else if right && (bottom || p.y >= h - SNAP_CORNER) || (bottom && p.x >= w - SNAP_CORNER) {
+            (0.5, 0.5, 0.5, 0.5)
+        } else if left {
+            (0.0, 0.0, 0.5, 1.0)
+        } else if right {
+            (0.5, 0.0, 0.5, 1.0)
+        } else if top {
+            (0.0, 0.0, 1.0, 1.0)
+        } else {
+            return None;
+        };
+        Some(self.zone_rect(fractions))
+    }
+
+    /// A part of the free area of the screen (fractions of it: x, y, width, height).
+    pub fn zone_rect(&self, f: (f64, f64, f64, f64)) -> Rectangle<i32, Logical> {
+        let zone = self
+            .space
+            .outputs()
+            .next()
+            .map(|o| smithay::desktop::layer_map_for_output(o).non_exclusive_zone())
+            .unwrap_or_else(|| Rectangle::new((0, 0).into(), (1280, 720).into()));
+        let (x0, y0) = (zone.loc.x as f64, zone.loc.y as f64);
+        let (zw, zh) = (zone.size.w as f64, zone.size.h as f64);
+        let x = (x0 + zw * f.0).round() as i32;
+        let y = (y0 + zh * f.1).round() as i32;
+        let right = (x0 + zw * (f.0 + f.2)).round() as i32;
+        let bottom = (y0 + zh * (f.1 + f.3)).round() as i32;
+        Rectangle::new((x, y).into(), ((right - x).max(1), (bottom - y).max(1)).into())
+    }
+
+    /// Shows (or, with None, hides) the snap area. `from` is where it starts when it first appears: the dragged window.
+    pub fn set_snap_preview(&mut self, rect: Option<Rectangle<i32, Logical>>, from: Rectangle<i32, Logical>) {
+        if self.snap_preview == rect {
+            return;
+        }
+        match (rect, self.snap_current()) {
+            // It moves on from wherever it has got to.
+            (Some(_), Some((now, _))) => self.snap_from = now,
+            (Some(_), None) => self.snap_from = from,
+            _ => {}
+        }
+        if rect.is_some() {
+            self.snap_t0 = Instant::now();
+        }
+        self.snap_preview = rect;
+        self.needs_redraw = true;
+    }
+
+    /// The snap area as it is drawn now: where it is on its way, and how see-through (it fades in as it glides out).
+    pub fn snap_current(&self) -> Option<(Rectangle<i32, Logical>, f32)> {
+        let target = self.snap_preview?;
+        let t = (self.snap_t0.elapsed().as_secs_f64() / 0.22).min(1.0);
+        let e = 1.0 - (1.0 - t).powi(3);
+        let lerp = |a: i32, b: i32| (a as f64 + (b - a) as f64 * e).round() as i32;
+        let f = self.snap_from;
+        let rect = Rectangle::new(
+            (lerp(f.loc.x, target.loc.x), lerp(f.loc.y, target.loc.y)).into(),
+            (lerp(f.size.w, target.size.w).max(8), lerp(f.size.h, target.size.h).max(8)).into(),
+        );
+        Some((rect, (t * 1.8).min(1.0) as f32))
+    }
+
+    pub fn snap_animating(&self) -> bool {
+        self.snap_preview.is_some() && self.snap_t0.elapsed() < Duration::from_millis(260)
+    }
+
+    /// The glass: a light, see-through panel with a bright edge, drawn for this size.
+    pub fn snap_glass_buffer(&mut self, w: i32, h: i32) -> &smithay::backend::renderer::element::memory::MemoryRenderBuffer {
+        use smithay::{backend::{allocator::Fourcc, renderer::element::memory::MemoryRenderBuffer}, utils::{Buffer, Transform}};
+        let dark = crate::state::dark_theme();
+        let stale = self.snap_glass.as_ref().map(|(size, d, _)| *size != (w, h) || *d != dark).unwrap_or(true);
+        if stale {
+            let buffer = MemoryRenderBuffer::new(Fourcc::Argb8888, (w, h), 1, Transform::Normal, None);
+            if let Ok(mut surface) = cairo::ImageSurface::create(cairo::Format::ARgb32, w, h) {
+                if let Ok(cr) = cairo::Context::new(&surface) {
+                    paint_glass(&cr, w as f64, h as f64, dark);
+                }
+                surface.flush();
+                if let Ok(data) = surface.data() {
+                    let mut b = buffer.clone();
+                    let mut ctx = b.render();
+                    let damage = Rectangle::<i32, Buffer>::from_size((w, h).into());
+                    let _ = ctx.draw(|mem| {
+                        let n = mem.len().min(data.len());
+                        mem[..n].copy_from_slice(&data[..n]);
+                        Ok::<_, ()>(vec![damage])
+                    });
+                }
+            }
+            self.snap_glass = Some(((w, h), dark, buffer));
+        }
+        &self.snap_glass.as_ref().expect("made above").2
+    }
+
+    /// Puts a window exactly into `rect` (its title bar included). `zoom` says a whole-area rectangle is a maximize.
+    pub fn place_rect(&mut self, window: &WindowElement, rect: Rectangle<i32, Logical>, zoom: bool) {
+        let Some(top) = window.toplevel().cloned() else { return };
+        let area = self.zone_rect((0.0, 0.0, 1.0, 1.0));
+        if zoom && rect == area && window.restore_point().is_none() {
+            self.toggle_maximize(window);
+            return;
+        }
+        if window.restore_point().is_none() {
+            let here = self.space.element_location(window).unwrap_or_default();
+            window.set_restore_point(Some((here, window.client_geometry().size)));
+        }
+        top.with_pending_state(|s| {
+            s.states.unset(xdg_toplevel::State::Maximized);
+            s.size = Some((rect.size.w, (rect.size.h - crate::deco::TITLE_H).max(100)).into());
+        });
+        top.send_pending_configure();
+        self.space.map_element(window.clone(), rect.loc, true);
+        self.needs_redraw = true;
+    }
+}
+
+// ---------------------------------------------------------------- the snap layouts flyout
+
+impl PearWm {
+    /// The flyout opens when the pointer has rested on a window's green button for a moment.
+    fn snap_flyout_tick(&mut self) {
+        let Some((since, window)) = self.snap_hover.clone() else { return };
+        if self.snap_flyout_shown || since.elapsed() < Duration::from_millis(450) || !window.alive() {
+            return;
+        }
+        if let Some(at) = self.space.element_location(&window) {
+            // Under the green button.
+            self.show_snap_flyout(&window, (at.x + 54) as f64, (at.y + crate::deco::TITLE_H) as f64);
+            self.snap_flyout_shown = true;
+        }
+    }
+
+    pub fn show_snap_flyout(&mut self, window: &WindowElement, x: f64, y: f64) {
+        let Some(top) = window.toplevel() else { return };
+        self.snap_seq += 1;
+        if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+            let dir = std::path::Path::new(&dir).join("pear");
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(dir.join("snap"), format!("{}\t{}\t{x}\t{y}", self.snap_seq, crate::input::win_id(top.wl_surface())));
+        }
+    }
+
+    /// Super+Z: the layouts for the window in front, hung from the top middle of it.
+    pub fn snap_layouts_for_focused(&mut self) {
+        let Some(w) = self.focused_window() else { return };
+        let Some(at) = self.space.element_location(&w) else { return };
+        let width = SpaceElement::geometry(&w).size.w;
+        self.show_snap_flyout(&w, (at.x + width / 2) as f64, (at.y + crate::deco::TITLE_H) as f64);
+    }
+}
+
+/// The look of the snap area: frosted glass. Soft light fills it, a bright thin edge and a faint inner line outline it,
+/// and a bluish glow spreads a little outside.
+fn paint_glass(cr: &cairo::Context, w: f64, h: f64, dark: bool) {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    let rr = |cr: &cairo::Context, inset: f64, r: f64| {
+        let (x, y, rw, rh) = (inset, inset, w - 2.0 * inset, h - 2.0 * inset);
+        cr.new_sub_path();
+        cr.arc(x + rw - r, y + r, r, -FRAC_PI_2, 0.0);
+        cr.arc(x + rw - r, y + rh - r, r, 0.0, FRAC_PI_2);
+        cr.arc(x + r, y + rh - r, r, FRAC_PI_2, PI);
+        cr.arc(x + r, y + r, r, PI, 3.0 * FRAC_PI_2);
+        cr.close_path();
+    };
+    // The glow, outside the edge.
+    for (width, alpha) in [(10.0, 0.05), (6.0, 0.07), (3.0, 0.10)] {
+        rr(cr, 6.0, 14.0);
+        cr.set_source_rgba(0.30, 0.58, 1.0, alpha);
+        cr.set_line_width(width);
+        let _ = cr.stroke();
+    }
+    // The pane.
+    rr(cr, 6.0, 14.0);
+    let g = cairo::LinearGradient::new(0.0, 0.0, 0.0, h);
+    if dark {
+        g.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.26);
+        g.add_color_stop_rgba(1.0, 0.70, 0.82, 1.0, 0.12);
+    } else {
+        g.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.46);
+        g.add_color_stop_rgba(1.0, 0.80, 0.90, 1.0, 0.24);
+    }
+    let _ = cr.set_source(&g);
+    let _ = cr.fill();
+    // The edge and a second, fainter line inside it.
+    rr(cr, 6.0, 14.0);
+    cr.set_source_rgba(1.0, 1.0, 1.0, 0.62);
+    cr.set_line_width(1.5);
+    let _ = cr.stroke();
+    rr(cr, 9.0, 11.0);
+    cr.set_source_rgba(1.0, 1.0, 1.0, 0.16);
+    cr.set_line_width(1.0);
+    let _ = cr.stroke();
+}
+
+// ---------------------------------------------------------------- the lock screen
+
+impl PearWm {
+    /// The surface of the lock screen program, when it is up.
+    pub fn lock_surface(&self) -> Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface> {
+        let output = self.space.outputs().next()?;
+        let map = smithay::desktop::layer_map_for_output(output);
+        map.layers().find(|l| l.namespace() == "pear-lock").map(|l| l.wl_surface().clone())
+    }
+
+    /// Locks the screen: `pear-lock` covers everything and takes the keyboard; nothing else hears from the user until it unlocks.
+    pub fn lock_screen(&mut self) {
+        if self.locked {
+            return;
+        }
+        tracing::info!(target: "pear_wm", "screen locked");
+        self.locked = true;
+        self.lock_at = Some(Instant::now());
+        self.snap_hover = None;
+        self.snap_flyout_shown = false;
+        self.set_snap_preview(None, smithay::utils::Rectangle::default());
+        pear_core::spawn_sibling("pear-lock");
+        self.needs_redraw = true;
+    }
+
+    pub fn unlock_screen(&mut self) {
+        if !self.locked {
+            return;
+        }
+        tracing::info!(target: "pear_wm", "screen unlocked");
+        self.locked = false;
+        self.lock_at = None;
+        let top = self.space.elements().rev().find(|w| w.is_ssd()).and_then(|w| w.toplevel().map(|t| t.wl_surface().clone()));
+        if let Some(keyboard) = self.seat.get_keyboard() {
+            keyboard.set_focus(self, top, SERIAL_COUNTER.next_serial());
+        }
+        self.needs_redraw = true;
+        self.focus_dirty = true;
+    }
+
+    /// While locked: if the lock program is gone (it crashed), start it again; the screen stays locked.
+    fn lock_tick(&mut self) {
+        if self.lock_surface().is_none() && self.lock_at.is_some_and(|t| t.elapsed() > Duration::from_secs(3)) {
+            tracing::info!(target: "pear_wm", "lock screen program is not running: starting it");
+            self.lock_at = Some(Instant::now());
+            pear_core::spawn_sibling("pear-lock");
+        }
+    }
+}
+
+/// What the screen shows between the boot animation and the lock screen, so there is no black gap: the same white pear and a
+/// full progress bar, where the boot animation had them (`packaging/plymouth/pearui/pearui.script`).
+pub fn boot_picture(w: i32, h: i32) -> smithay::backend::renderer::element::memory::MemoryRenderBuffer {
+    use smithay::{backend::{allocator::Fourcc, renderer::element::memory::MemoryRenderBuffer}, utils::{Buffer, Transform}};
+    let buffer = MemoryRenderBuffer::new(Fourcc::Argb8888, (w, h), 1, Transform::Normal, None);
+    if let Ok(mut surface) = cairo::ImageSurface::create(cairo::Format::ARgb32, w, h) {
+        if let Ok(cr) = cairo::Context::new(&surface) {
+            cr.set_source_rgb(0.0, 0.0, 0.0);
+            let _ = cr.paint();
+            let side = h as f64 * 0.14;
+            let s = side / 16.0;
+            let _ = cr.save();
+            cr.translate(w as f64 / 2.0 - side / 2.0, h as f64 * 0.42 - side / 2.0);
+            cr.scale(s, s);
+            cr.set_source_rgb(1.0, 1.0, 1.0);
+            cr.move_to(8.0, 3.0);
+            cr.curve_to(9.3, 3.0, 10.0, 4.2, 10.3, 5.6);
+            cr.curve_to(10.6, 7.0, 13.2, 8.6, 13.2, 11.4);
+            cr.curve_to(13.2, 14.2, 10.9, 15.6, 8.0, 15.6);
+            cr.curve_to(5.1, 15.6, 2.8, 14.2, 2.8, 11.4);
+            cr.curve_to(2.8, 8.6, 5.4, 7.0, 5.7, 5.6);
+            cr.curve_to(6.0, 4.2, 6.7, 3.0, 8.0, 3.0);
+            cr.close_path();
+            let _ = cr.fill();
+            let _ = cr.save();
+            cr.set_operator(cairo::Operator::Clear);
+            cr.arc(13.7, 9.8, 2.3, 0.0, std::f64::consts::TAU);
+            let _ = cr.fill();
+            let _ = cr.restore();
+            // paint the bite black (the picture is opaque, so "clear" would leave a hole)
+            cr.set_source_rgb(0.0, 0.0, 0.0);
+            cr.arc(13.7, 9.8, 2.3, 0.0, std::f64::consts::TAU);
+            let _ = cr.fill();
+            cr.set_source_rgb(1.0, 1.0, 1.0);
+            cr.move_to(7.75, 3.3);
+            cr.line_to(8.05, 1.1);
+            cr.line_to(8.55, 1.15);
+            cr.line_to(8.3, 3.3);
+            cr.close_path();
+            let _ = cr.fill();
+            cr.move_to(8.5, 2.6);
+            cr.curve_to(8.9, 1.2, 10.5, 0.5, 11.8, 0.8);
+            cr.curve_to(11.4, 2.2, 9.9, 2.9, 8.5, 2.6);
+            cr.close_path();
+            let _ = cr.fill();
+            let _ = cr.restore();
+            // the progress bar, full
+            let bw = h as f64 * 0.22;
+            let bh = (h as f64 * 0.006).max(4.0);
+            let (bx, by) = (w as f64 / 2.0 - bw / 2.0, h as f64 * 0.56);
+            let r = bh / 2.0;
+            cr.set_source_rgb(1.0, 1.0, 1.0);
+            cr.arc(bx + r, by + r, r, std::f64::consts::FRAC_PI_2, 3.0 * std::f64::consts::FRAC_PI_2);
+            cr.arc(bx + bw - r, by + r, r, -std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2);
+            cr.close_path();
+            let _ = cr.fill();
+        }
+        surface.flush();
+        if let Ok(data) = surface.data() {
+            let mut b = buffer.clone();
+            let mut ctx = b.render();
+            let damage = Rectangle::<i32, Buffer>::from_size((w, h).into());
+            let _ = ctx.draw(|mem| {
+                let n = mem.len().min(data.len());
+                mem[..n].copy_from_slice(&data[..n]);
+                Ok::<_, ()>(vec![damage])
+            });
+        }
+    }
+    buffer
 }

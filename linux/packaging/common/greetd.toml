@@ -1,0 +1,8 @@
+# greetd runs this at boot: PearUI's login screen (pear-greeter) on a small Wayland compositor (cage).
+# `sudo pearui-boot-setup` installs it as /etc/greetd/config.toml and turns greetd on.
+[terminal]
+vt = 1
+
+[default_session]
+command = "cage -s -- pear-greeter"
+user = "greeter"

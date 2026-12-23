@@ -149,7 +149,7 @@ pub struct Config {
 }
 
 /// What a hot corner can do (the first entry is "nothing").
-pub const CORNER_ACTIONS: [&str; 8] = ["None", "All Apps", "Desktop", "Search", "Terminal", "Notification Center", "Control Center", "Stage Manager"];
+pub const CORNER_ACTIONS: [&str; 9] = ["None", "All Apps", "Desktop", "Search", "Terminal", "Notification Center", "Control Center", "Stage Manager", "Mission Control"];
 
 impl Default for Config {
     fn default() -> Self {

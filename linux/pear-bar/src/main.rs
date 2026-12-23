@@ -278,6 +278,29 @@ fn build(app: &gtk::Application) {
         });
     }
 
+    // Dragging an empty part of the bar moves the window in front (a double-click maximizes or restores it), as the title bar of
+    // a window that reaches up to the bar does on a Mac.
+    {
+        let bar_for_pick = bar.clone();
+        let press = gtk::GestureClick::new();
+        press.set_button(1);
+        press.set_propagation_phase(gtk::PropagationPhase::Capture);
+        press.connect_pressed(move |_, n_press, x, y| {
+            // Only blank space: a button (or anything inside one) keeps its click.
+            let mut hit = bar_for_pick.pick(x, y, gtk::PickFlags::DEFAULT);
+            while let Some(w) = hit {
+                if w.is::<gtk::Button>() || w.is::<gtk::MenuButton>() || w.is::<gtk::ToggleButton>() {
+                    return;
+                }
+                hit = w.parent();
+            }
+            if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR").map(|d| std::path::Path::new(&d).join("pear")) {
+                let _ = std::fs::write(dir.join("cmd"), if n_press >= 2 { "zoom" } else { "dragwindow" });
+            }
+        });
+        bar.add_controller(press);
+    }
+
     // Frosted glass under the bar: the wallpaper, blurred, with a tint.
     let glass = gtk::Overlay::new();
     glass.set_child(Some(&pear_ui::frost_bar()));
