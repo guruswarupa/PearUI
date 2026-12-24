@@ -2,6 +2,19 @@
 
 All notable changes to PearUI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.4] - 2026-12-24
+
+### Added
+- **Linux: choose which side the window buttons are on.** Settings, Desktop & Stage, Windows, Window buttons: Left or Right.
+
+### Fixed
+- **Linux: the menu bar and panel icons showed as empty boxes on a clean install.** The package now installs the icon font where the system can find it.
+- **Linux: snapped windows lost their rounded corners.** Only a maximized or full-screen window is square now.
+- **Linux (Fedora): the Hindi and Hebrew buttons in the welcome tour showed as boxes.** The package now brings in the fonts for them.
+- The `apt`, `dnf` and `pacman` repositories are live, so the install commands in the README work.
+
+The Windows app itself is the same as 1.7.3.
+
 ## [1.7.3] - 2026-12-23
 
 ### Added
